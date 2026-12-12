@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quotation &amp; Invoice Maker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --paper: #ffffff;
+      --bg: #f1f5f9;
+      --accent: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Editable field styling on screen */
+    .doc-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 6px;
+      margin: -4px -6px;
+      color: inherit;
+      font: inherit;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .doc-input:hover {
+      border-color: #cbd5e1;
+      background-color: #f8fafc;
+    }
+
+    .doc-input:focus {
+      outline: none;
+      border-color: #0f172a;
+      background-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .doc-input::placeholder {
+      color: #94a3b8;
+    }
+
+    textarea.doc-input {
+      resize: vertical;
+      min-height: 28px;
+      line-height: 1.45;
+    }
+
+    .doc-select {
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .doc-select:focus {
+      outline: none;
+      border-color: #0f172a;
+    }
+
+    /* Paper shadow on screen */
+    .paper-sheet {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Print mirror elements are hidden on screen */
+    .print-only {
+      display: none;
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .toast-item {
+      animation: slideUpFade 0.2s ease-out forwards;
+    }
+
+    /* Clean PDF capture mode (mirrors @media print for html2pdf) */
+    body.pdf-exporting .no-print {
+      display: none !important;
+    }
+    body.pdf-exporting .print-only {
+      display: block !important;
+    }
+    body.pdf-exporting .paper-sheet {
+      width: 700px !important;
+      max-width: 700px !important;
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    body.pdf-exporting .cmyk-bar {
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+      margin-bottom: 0 !important;
+      border-radius: 0 !important;
+    }
+    body.pdf-exporting .doc-input {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      resize: none !important;
+    }
+    body.pdf-exporting .doc-input::placeholder {
+      color: transparent !important;
+    }
+    body.pdf-exporting .is-empty-print {
+      display: none !important;
+    }
+
+    /* Print Styles */
+    @media print {
+      @page {
+        size: A4;
+        margin: 12mm 14mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-inline {
+        display: inline !important;
+      }
+
+      .paper-container {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+      }
+
+      .paper-sheet {
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .doc-input {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        resize: none !important;
+      }
+
+      .doc-input::placeholder {
+        color: transparent !important;
+      }
+
+      /* Hide empty optional notes in print */
+      .is-empty-print {
+        display: none !important;
+      }
+
+      tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .totals-block,
+      .notes-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top App Bar (Hidden in Print) -->
+  <header class="no-print sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand + Mode Switcher -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-white text-slate-900 flex items-center justify-center font-extrabold text-sm tracking-tight">
+            QI
+          </div>
+          <span class="font-semibold text-sm sm:text-base tracking-tight hidden sm:inline">Quote &amp; Invoice Maker</span>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="group" aria-label="Document Mode">
+          <button id="btn-mode-quote" type="button"
+            class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors">
+            Quotation
+          </button>
+          <button id="btn-mode-invoice" type="button"
+            class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors">
+            Invoice
+          </button>
+        </div>
+
+        <!-- Convert Quote to Invoice -->
+        <button id="btn-convert-invoice" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-sm">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+          <span>Convert Quote to Invoice</span>
+        </button>
+      </div>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-toggle-library" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+          <span>Library &amp; History</span>
+          <span id="history-count-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-slate-700 text-slate-200">0</span>
+        </button>
+
+        <button id="btn-save-doc" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+          </svg>
+          <span>Save</span>
+        </button>
+
+        <button id="btn-new-doc" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>New</span>
+        </button>
+
+        <button id="btn-download-pdf" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white hover:bg-slate-100 text-slate-900 transition-colors shadow-sm">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>Save PDF</span>
+        </button>
+
+        <button id="btn-print" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Print</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Secondary Quick Settings Bar (Hidden in Print) -->
+  <div class="no-print bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="inline-flex items-center gap-1.5 text-slate-600 font-medium">
+          <span>Currency:</span>
+          <select id="currency-select" class="doc-select text-slate-900 font-semibold">
+            <option value="MYR">MYR (RM)</option>
+            <option value="USD">USD ($)</option>
+            <option value="SGD">SGD (S$)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="AUD">AUD (A$)</option>
+          </select>
+        </label>
+
+        <span class="hidden sm:inline text-slate-300">|</span>
+
+        <button id="btn-save-business-profile" type="button"
+          class="inline-flex items-center gap-1 text-slate-700 hover:text-slate-950 font-medium px-2 py-1 rounded hover:bg-slate-100 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Save My Business Profile
+        </button>
+
+        <button id="btn-save-client" type="button"
+          class="inline-flex items-center gap-1 text-slate-700 hover:text-slate-950 font-medium px-2 py-1 rounded hover:bg-slate-100 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+          </svg>
+          Save Client
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="btn-drive-connect" type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-colors">
+          <span id="drive-status-dot" class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="drive-btn-label">Connect Google Drive</span>
+        </button>
+        <button id="btn-drive-settings" type="button" title="Google Drive Sync Settings &amp; Setup"
+          class="p-1 text-slate-500 hover:text-slate-900 rounded hover:bg-slate-100 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 flex flex-col lg:flex-row gap-6 items-start">
+
+    <!-- Left/Main Document Paper -->
+    <main class="paper-container flex-1 w-full min-w-0">
+      <div class="paper-sheet rounded-xl p-5 sm:p-8 md:p-10">
+
+        <!-- Document Header: Business Info Left + Document Title & Metadata Right -->
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-6 pb-6 border-b-2 border-slate-900">
+          <!-- Business Details + Bigger Logo -->
+          <div class="flex-1 w-full sm:max-w-md space-y-2">
+            <!-- Logo Area (Bigger, No Company Name Field) -->
+            <div class="flex items-center gap-3 mb-2">
+              <div id="logo-preview-wrap" class="hidden flex-col items-start gap-2">
+                <div class="flex items-start gap-2">
+                  <img id="logo-preview" src="" alt="Company Logo" style="height: 110px;" class="w-auto max-w-full object-contain" />
+                  <button id="btn-remove-logo" type="button" title="Remove logo"
+                    class="no-print p-1 rounded-full bg-slate-100 hover:bg-red-100 text-slate-500 hover:text-red-600 transition-colors shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+                <label class="no-print inline-flex items-center gap-2 text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-2 py-1">
+                  <span>Logo Size:</span>
+                  <input id="logo-size-slider" type="range" min="48" max="220" step="4" value="110" class="w-24 accent-slate-900 cursor-pointer" />
+                  <span id="logo-size-val" class="tabular-nums text-slate-700 w-10">110px</span>
+                </label>
+              </div>
+              <label id="logo-upload-label"
+                class="no-print inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-slate-300 hover:border-slate-500 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>Upload Logo</span>
+                <input id="logo-input" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <textarea id="biz-address" rows="2" placeholder="Company Street Address, Postcode, City, State"
+              class="doc-input text-sm text-slate-600"></textarea>
+            <input id="biz-contact" type="text" placeholder="Phone | Email | Website"
+              class="doc-input text-sm text-slate-600" />
+          </div>
+
+          <!-- Document Title (Blue for Quotation, Yellow for Invoice) & Metadata on Right -->
+          <div class="w-full sm:w-auto sm:text-right flex flex-col sm:items-end space-y-2.5">
+            <div>
+              <span id="doc-type-heading"
+                class="inline-block text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0095DA] uppercase">
+                QUOTATION
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-[auto_165px] gap-x-3 gap-y-1.5 items-center text-sm w-full sm:w-auto">
+              <span class="text-slate-500 font-medium text-left sm:text-right" id="label-doc-number">Quote No.</span>
+              <div class="flex items-center gap-1">
+                <input id="doc-number" type="text"
+                  class="doc-input font-semibold text-slate-900 sm:text-right" />
+                <button id="btn-regen-number" type="button" title="Generate next number"
+                  class="no-print p-1 text-slate-400 hover:text-slate-800 rounded transition-colors shrink-0">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </button>
+              </div>
+
+              <span class="text-slate-500 font-medium text-left sm:text-right">Issue Date</span>
+              <div>
+                <input id="doc-issue-date" type="date"
+                  class="no-print doc-input text-slate-900 sm:text-right" />
+                <span id="print-issue-date" class="print-only text-slate-900 sm:text-right font-medium"></span>
+              </div>
+
+              <span id="label-secondary-date" class="text-slate-500 font-medium text-left sm:text-right">Valid Until</span>
+              <div>
+                <input id="doc-secondary-date" type="date"
+                  class="no-print doc-input text-slate-900 sm:text-right" />
+                <span id="print-secondary-date" class="print-only text-slate-900 sm:text-right font-medium"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bill To & Payment Terms -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-slate-200">
+          <!-- Client Details -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span id="label-client-section" class="text-xs font-bold uppercase tracking-wider text-slate-400">Client</span>
+              <button id="btn-pick-client" type="button"
+                class="no-print text-xs font-medium text-slate-600 hover:text-slate-950 underline underline-offset-2">
+                Choose Saved Client
+              </button>
+            </div>
+            <input id="client-name" type="text" placeholder="Client Contact Name"
+              class="doc-input text-base font-semibold text-slate-900" />
+            <input id="client-company" type="text" placeholder="Client Company Name"
+              class="doc-input text-sm font-medium text-slate-700" />
+            <textarea id="client-address" rows="2" placeholder="Client Address"
+              class="doc-input text-sm text-slate-600"></textarea>
+            <input id="client-contact" type="text" placeholder="Client Phone | Email"
+              class="doc-input text-sm text-slate-600" />
+          </div>
+
+          <!-- Payment Terms & Summary -->
+          <div class="space-y-2 sm:pl-6 sm:border-l border-slate-100">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Payment Terms</span>
+            <div class="no-print flex flex-wrap gap-1.5 mb-1">
+              <select id="terms-preset" class="doc-select text-xs text-slate-700 w-full sm:w-auto">
+                <option value="">Quick Select Terms...</option>
+                <option value="Due on Receipt">Due on Receipt</option>
+                <option value="Net 7 Days">Net 7 Days</option>
+                <option value="Net 14 Days">Net 14 Days</option>
+                <option value="Net 30 Days">Net 30 Days</option>
+                <option value="50% Deposit, 50% Upon Completion">50% Deposit, 50% Upon Completion</option>
+              </select>
+            </div>
+            <textarea id="doc-terms" rows="2" placeholder="e.g., Net 14 Days via Bank Transfer"
+              class="doc-input text-sm text-slate-700"></textarea>
+
+            <div class="pt-2 flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+              <span id="summary-total-label" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Quoted</span>
+              <span id="header-grand-total" class="text-lg font-bold text-slate-900">RM 0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Line Items Table -->
+        <div class="py-6">
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead>
+                <tr class="border-b-2 border-slate-900 text-xs font-bold uppercase tracking-wider text-slate-600">
+                  <th class="py-2.5 pr-3 w-[48%]">Item / Service Description</th>
+                  <th class="py-2.5 px-2 text-right w-[12%]">Qty</th>
+                  <th class="py-2.5 px-2 text-right w-[18%]">Unit Price</th>
+                  <th class="py-2.5 pl-2 text-right w-[18%]">Total</th>
+                  <th class="no-print py-2.5 pl-2 w-[4%]"></th>
+                </tr>
+              </thead>
+              <tbody id="line-items-body" class="divide-y divide-slate-200 text-sm">
+                <!-- Rows injected by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Line Item Controls -->
+          <div class="no-print mt-4 flex flex-wrap items-center gap-2.5">
+            <button id="btn-add-row" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Add Line Item
+            </button>
+            <button id="btn-pick-item" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+              Insert Frequent Item
+            </button>
+          </div>
+        </div>
+
+        <!-- Totals & Notes Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-8 pt-4 border-t border-slate-200">
+          <!-- Notes / Terms & Conditions -->
+          <div class="md:col-span-7 notes-block space-y-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Notes &amp; Terms / Bank Details</span>
+            <textarea id="doc-notes" rows="5"
+              placeholder="Add bank account details, project scope notes, or terms & conditions..."
+              class="doc-input text-sm text-slate-600 leading-relaxed"></textarea>
+          </div>
+
+          <!-- Calculations -->
+          <div class="md:col-span-5 totals-block">
+            <div class="space-y-2.5 text-sm">
+              <!-- Subtotal -->
+              <div class="flex items-center justify-between py-1">
+                <span class="text-slate-600 font-medium">Subtotal</span>
+                <span id="calc-subtotal" class="font-semibold text-slate-900 tabular-nums">RM 0.00</span>
+              </div>
+
+              <!-- Discount -->
+              <div class="flex items-center justify-between gap-2 py-1" id="discount-row">
+                <div class="flex items-center gap-1.5 text-slate-600 font-medium">
+                  <span>Discount</span>
+                  <div class="no-print inline-flex items-center rounded border border-slate-300 bg-slate-50 overflow-hidden">
+                    <select id="discount-type" class="bg-transparent text-xs px-1.5 py-0.5 font-medium text-slate-700 focus:outline-none">
+                      <option value="percent">%</option>
+                      <option value="fixed">Fixed</option>
+                    </select>
+                    <input id="discount-value" type="number" min="0" step="any" value="0"
+                      class="w-14 text-xs px-1.5 py-0.5 bg-white border-l border-slate-300 text-right focus:outline-none tabular-nums" />
+                  </div>
+                  <span id="print-discount-label" class="print-only text-xs text-slate-500"></span>
+                </div>
+                <span id="calc-discount" class="font-medium text-slate-700 tabular-nums">- RM 0.00</span>
+              </div>
+
+              <!-- Tax -->
+              <div class="flex items-center justify-between gap-2 py-1" id="tax-row">
+                <div class="flex items-center gap-1.5 text-slate-600 font-medium">
+                  <input id="tax-label" type="text" value="SST / Tax"
+                    class="doc-input w-20 text-sm text-slate-600 font-medium" aria-label="Tax label" />
+                  <div class="no-print inline-flex items-center rounded border border-slate-300 bg-slate-50 overflow-hidden">
+                    <input id="tax-rate" type="number" min="0" step="any" value="0"
+                      class="w-14 text-xs px-1.5 py-0.5 bg-white text-right focus:outline-none tabular-nums" />
+                    <span class="text-xs px-1.5 py-0.5 text-slate-600 border-l border-slate-300">%</span>
+                  </div>
+                  <span id="print-tax-rate" class="print-only text-xs text-slate-500"></span>
+                </div>
+                <span id="calc-tax" class="font-medium text-slate-700 tabular-nums">RM 0.00</span>
+              </div>
+
+              <!-- Grand Total -->
+              <div class="flex items-center justify-between pt-3 mt-2 border-t-2 border-slate-900">
+                <span class="text-base font-bold text-slate-900 uppercase tracking-tight">Grand Total</span>
+                <span id="calc-grand-total" class="text-xl font-extrabold text-slate-900 tabular-nums">RM 0.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtle Footer -->
+        <div class="mt-10 pt-4 border-t border-slate-100 text-center text-xs text-slate-400">
+          <span id="doc-footer-note">Thank you for your business.</span>
+        </div>
+
+        <!-- 4-Color CMYK Bottom Accent Bar -->
+        <div class="cmyk-bar -mx-5 sm:-mx-8 md:-mx-10 -mb-5 sm:-mb-8 md:-mb-10 mt-6 grid grid-cols-4 h-2.5 overflow-hidden rounded-b-xl">
+          <div class="bg-[#0095DA]"></div>
+          <div class="bg-[#EC008C]"></div>
+          <div class="bg-[#F7D117]"></div>
+          <div class="bg-[#333333]"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar / Drawer for Library & History (Hidden in Print) -->
+    <aside id="library-panel"
+      class="no-print hidden lg:block w-full lg:w-80 xl:w-96 shrink-0 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+        <h2 class="font-bold text-sm text-slate-900">Saved Library &amp; History</h2>
+        <button id="btn-close-library" type="button" class="lg:hidden p-1 text-slate-400 hover:text-slate-700 rounded">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-200 text-xs font-semibold text-slate-600 bg-slate-50/60">
+        <button data-tab="history" class="lib-tab py-2.5 text-center border-b-2 border-slate-900 text-slate-900 bg-white">
+          History
+        </button>
+        <button data-tab="clients" class="lib-tab py-2.5 text-center border-b-2 border-transparent hover:text-slate-900">
+          Clients
+        </button>
+        <button data-tab="items" class="lib-tab py-2.5 text-center border-b-2 border-transparent hover:text-slate-900">
+          Items
+        </button>
+      </div>
+
+      <!-- Tab: History -->
+      <div id="tab-history" class="lib-content p-4 space-y-3 max-h-[640px] overflow-y-auto">
+        <div class="flex items-center justify-between gap-2">
+          <select id="history-filter" class="doc-select text-xs w-full">
+            <option value="all">All Documents</option>
+            <option value="quotation">Quotations Only</option>
+            <option value="invoice">Invoices Only</option>
+          </select>
+        </div>
+        <div id="history-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Tab: Clients -->
+      <div id="tab-clients" class="lib-content hidden p-4 space-y-3 max-h-[640px] overflow-y-auto">
+        <p class="text-xs text-slate-500">Click a saved client to fill the "Bill To" section.</p>
+        <div id="clients-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Tab: Frequent Items -->
+      <div id="tab-items" class="lib-content hidden p-4 space-y-3 max-h-[640px] overflow-y-auto">
+        <p class="text-xs text-slate-500">Click "+ Insert" to add a saved item to your document, or save items from any row.</p>
+        <div id="items-list" class="space-y-2"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- In-Page Confirmation Modal -->
+  <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel" type="button"
+          class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+          Cancel
+        </button>
+        <button id="confirm-ok" type="button"
+          class="px-3.5 py-1.5 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive Sync & Backup Modal -->
+  <div id="drive-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Google Drive Auto-Sync &amp; Backup</h3>
+          <p id="drive-modal-status" class="text-xs text-slate-500 mt-0.5">Not connected. Local browser storage is active.</p>
+        </div>
+        <button id="btn-close-drive-modal" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Client ID Input -->
+      <div class="space-y-1.5">
+        <label for="gdrive-client-id" class="block text-xs font-semibold text-slate-700">Google OAuth Client ID</label>
+        <input id="gdrive-client-id" type="text" placeholder="1234567890-abcdefg.apps.googleusercontent.com"
+          class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900" />
+      </div>
+
+      <!-- Drive Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-drive-auth" type="button"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition-colors">
+          Connect Google Drive
+        </button>
+        <button id="btn-drive-sync-now" type="button"
+          class="hidden px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+          Sync Now
+        </button>
+        <button id="btn-drive-disconnect" type="button"
+          class="hidden px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-red-600 hover:bg-red-50 border border-red-200 transition-colors">
+          Disconnect
+        </button>
+      </div>
+
+      <!-- Short Setup Steps -->
+      <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2 text-xs text-slate-600">
+        <div class="font-bold text-slate-800">Quick Setup (One-Time, ~3 mins):</div>
+        <ol class="list-decimal list-inside space-y-1 leading-relaxed">
+          <li>Host this HTML file on a free <code class="bg-white px-1 rounded border">https://</code> host (e.g. <strong>Netlify Drop</strong> or <strong>GitHub Pages</strong>) so it runs on PC, Android tablet, and phone.</li>
+          <li>In <strong>Google Cloud Console</strong>, create a project and enable the <strong>Google Drive API</strong>.</li>
+          <li>Go to <strong>Credentials &rarr; Create Credentials &rarr; OAuth client ID &rarr; Web application</strong>.</li>
+          <li>Under <strong>Authorized JavaScript origins</strong>, add your hosted URL:
+            <div class="mt-1 flex items-center gap-1.5">
+              <code id="current-origin-text" class="flex-1 bg-white px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-800 truncate"></code>
+              <button id="btn-copy-origin" type="button" class="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-medium text-[11px] shrink-0">Copy</button>
+            </div>
+          </li>
+          <li>Paste your Client ID above and click <strong>Connect Google Drive</strong>. Your data will auto-save to <code class="bg-white px-1 rounded border">quotation_invoice_maker_db.json</code> in Drive.</li>
+        </ol>
+      </div>
+
+      <!-- Manual JSON Backup Fallback -->
+      <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-slate-600">Manual Backup File:</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-export-json" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition-colors">
+            Export .json
+          </button>
+          <label class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer transition-colors">
+            Import .json
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Storage keys
+      const KEYS = {
+        BUSINESS: 'qi_maker_business_v1',
+        CLIENTS: 'qi_maker_clients_v1',
+        ITEMS: 'qi_maker_items_v1',
+        HISTORY: 'qi_maker_history_v1',
+        COUNTER: 'qi_maker_counters_v1',
+        GDRIVE_CLIENT_ID: 'qi_maker_gdrive_client_id_v1',
+        GDRIVE_FILE_ID: 'qi_maker_gdrive_file_id_v1'
+      };
+      const GDRIVE_DB_FILENAME = 'quotation_invoice_maker_db.json';
+      const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      // Optional: Paste your Google OAuth Client ID below so every device has it pre-filled
+      const DEFAULT_GDRIVE_CLIENT_ID = '';
+
+      const CURRENCIES = {
+        MYR: { symbol: 'RM', code: 'MYR' },
+        USD: { symbol: '$', code: 'USD' },
+        SGD: { symbol: 'S$', code: 'SGD' },
+        EUR: { symbol: '€', code: 'EUR' },
+        GBP: { symbol: '£', code: 'GBP' },
+        AUD: { symbol: 'A$', code: 'AUD' }
+      };
+
+      // Safe localStorage helpers with in-memory fallback
+      const memStore = {};
+
+      function readStore(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            memStore[key] = parsed;
+            return parsed;
+          }
+        } catch (e) {
+          // Fallback to in-memory store when localStorage is restricted
+        }
+        return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : fallback;
+      }
+
+      function writeStore(key, val) {
+        memStore[key] = val;
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+          return true;
+        } catch (e) {
+          // Still succeeded in memory for this session
+          return true;
+        }
+      }
+
+      // Date helpers
+      function todayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function addDaysISO(baseISO, days) {
+        const d = baseISO ? new Date(baseISO + 'T00:00:00') : new Date();
+        d.setDate(d.getDate() + days);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatDisplayDate(iso) {
+        if (!iso) return '';
+        const parts = iso.split('-');
+        if (parts.length !== 3) return iso;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return d.toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+
+      // Number & Currency formatting
+      function formatMoney(amount, currencyCode) {
+        const cur = CURRENCIES[currencyCode] || CURRENCIES.MYR;
+        const num = Number.isFinite(amount) ? amount : 0;
+        const formatted = num.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        return `${cur.symbol} ${formatted}`;
+      }
+
+      function uid() {
+        return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      }
+
+      function getCounters() {
+        const year = new Date().getFullYear();
+        const stored = readStore(KEYS.COUNTER, { year, quotation: 1, invoice: 1 });
+        if (stored.year !== year) {
+          const reset = { year, quotation: 1, invoice: 1 };
+          writeStore(KEYS.COUNTER, reset);
+          return reset;
+        }
+        return stored;
+      }
+
+      function nextDocNumber(mode) {
+        const counters = getCounters();
+        const n = mode === 'quotation' ? (counters.quotation || 1) : (counters.invoice || 1);
+        const prefix = mode === 'quotation' ? 'QT' : 'INV';
+        return `${prefix}-${counters.year}-${String(n).padStart(3, '0')}`;
+      }
+
+      function bumpDocCounter(mode) {
+        const counters = getCounters();
+        if (mode === 'quotation') {
+          counters.quotation = (counters.quotation || 1) + 1;
+        } else {
+          counters.invoice = (counters.invoice || 1) + 1;
+        }
+        writeStore(KEYS.COUNTER, counters);
+      }
+
+      function syncCounterFromDocNumber(mode, docNumberStr) {
+        const match = String(docNumberStr || '').trim().match(/(\d+)$/);
+        if (!match) return;
+        const num = parseInt(match[1], 10);
+        if (!Number.isFinite(num) || num < 0) return;
+        const counters = getCounters();
+        counters[mode] = num + 1;
+        writeStore(KEYS.COUNTER, counters);
+      }
+
+      // Default initial state
+      const defaultBusiness = {
+        name: 'Nova Digital Solutions Sdn. Bhd.',
+        reg: 'Reg. No. 202301045678 (1539094-K)',
+        address: 'Suite 12-03, Menara Sentral, 50470 Kuala Lumpur',
+        contact: '+60 3-2789 4500 | hello@novadigital.my',
+        logo: '',
+        logoHeight: 110
+      };
+
+      const savedBiz = readStore(KEYS.BUSINESS, null);
+
+      const state = {
+        id: uid(),
+        mode: 'quotation', // 'quotation' | 'invoice'
+        currency: 'MYR',
+        docNumber: nextDocNumber('quotation'),
+        issueDate: todayISO(),
+        secondaryDate: addDaysISO(todayISO(), 14),
+        terms: '50% Deposit, 50% Upon Completion',
+        notes: 'Bank Transfer Details:\nBank: Maybank Islamic\nAccount Name: Nova Digital Solutions Sdn. Bhd.\nAccount No: 5640 1234 5678\n\nPlease quote the document number as payment reference.',
+        business: savedBiz ? { ...defaultBusiness, ...savedBiz } : { ...defaultBusiness },
+        client: {
+          name: 'Aiman Hakim',
+          company: 'Kencana Ventures Sdn. Bhd.',
+          address: 'No. 28, Jalan Sultan Nazrin Shah, 30250 Ipoh, Perak',
+          contact: '+60 12-345 6789 | aiman@kencanaventures.my'
+        },
+        items: [
+          {
+            id: uid(),
+            description: 'Corporate Website Design & Development',
+            notes: 'Responsive 5-page layout, CMS integration, basic SEO setup',
+            qty: 1,
+            price: 4500
+          },
+          {
+            id: uid(),
+            description: 'Managed Cloud Hosting & SSL (Annual)',
+            notes: 'Includes daily backups and uptime monitoring',
+            qty: 1,
+            price: 650
+          }
+        ],
+        discountType: 'percent', // 'percent' | 'fixed'
+        discountValue: 0,
+        taxLabel: 'SST / Tax',
+        taxRate: 8
+      };
+
+      // DOM References
+      const els = {
+        btnModeQuote: document.getElementById('btn-mode-quote'),
+        btnModeInvoice: document.getElementById('btn-mode-invoice'),
+        btnConvertInvoice: document.getElementById('btn-convert-invoice'),
+        btnToggleLibrary: document.getElementById('btn-toggle-library'),
+        btnCloseLibrary: document.getElementById('btn-close-library'),
+        libraryPanel: document.getElementById('library-panel'),
+        historyCountBadge: document.getElementById('history-count-badge'),
+        btnSaveDoc: document.getElementById('btn-save-doc'),
+        btnNewDoc: document.getElementById('btn-new-doc'),
+        btnDownloadPdf: document.getElementById('btn-download-pdf'),
+        btnPrint: document.getElementById('btn-print'),
+        currencySelect: document.getElementById('currency-select'),
+        btnSaveBusinessProfile: document.getElementById('btn-save-business-profile'),
+        btnSaveClient: document.getElementById('btn-save-client'),
+        logoInput: document.getElementById('logo-input'),
+        logoPreviewWrap: document.getElementById('logo-preview-wrap'),
+        logoPreview: document.getElementById('logo-preview'),
+        logoSizeSlider: document.getElementById('logo-size-slider'),
+        logoSizeVal: document.getElementById('logo-size-val'),
+        logoUploadLabel: document.getElementById('logo-upload-label'),
+        btnRemoveLogo: document.getElementById('btn-remove-logo'),
+        bizAddress: document.getElementById('biz-address'),
+        bizContact: document.getElementById('biz-contact'),
+        docTypeHeading: document.getElementById('doc-type-heading'),
+        labelDocNumber: document.getElementById('label-doc-number'),
+        docNumber: document.getElementById('doc-number'),
+        btnRegenNumber: document.getElementById('btn-regen-number'),
+        docIssueDate: document.getElementById('doc-issue-date'),
+        printIssueDate: document.getElementById('print-issue-date'),
+        labelSecondaryDate: document.getElementById('label-secondary-date'),
+        docSecondaryDate: document.getElementById('doc-secondary-date'),
+        printSecondaryDate: document.getElementById('print-secondary-date'),
+        labelClientSection: document.getElementById('label-client-section'),
+        clientName: document.getElementById('client-name'),
+        clientCompany: document.getElementById('client-company'),
+        clientAddress: document.getElementById('client-address'),
+        clientContact: document.getElementById('client-contact'),
+        btnPickClient: document.getElementById('btn-pick-client'),
+        termsPreset: document.getElementById('terms-preset'),
+        docTerms: document.getElementById('doc-terms'),
+        summaryTotalLabel: document.getElementById('summary-total-label'),
+        headerGrandTotal: document.getElementById('header-grand-total'),
+        lineItemsBody: document.getElementById('line-items-body'),
+        btnAddRow: document.getElementById('btn-add-row'),
+        btnPickItem: document.getElementById('btn-pick-item'),
+        docNotes: document.getElementById('doc-notes'),
+        calcSubtotal: document.getElementById('calc-subtotal'),
+        discountRow: document.getElementById('discount-row'),
+        discountType: document.getElementById('discount-type'),
+        discountValue: document.getElementById('discount-value'),
+        printDiscountLabel: document.getElementById('print-discount-label'),
+        calcDiscount: document.getElementById('calc-discount'),
+        taxRow: document.getElementById('tax-row'),
+        taxLabel: document.getElementById('tax-label'),
+        taxRate: document.getElementById('tax-rate'),
+        printTaxRate: document.getElementById('print-tax-rate'),
+        calcTax: document.getElementById('calc-tax'),
+        calcGrandTotal: document.getElementById('calc-grand-total'),
+        docFooterNote: document.getElementById('doc-footer-note'),
+        historyFilter: document.getElementById('history-filter'),
+        historyList: document.getElementById('history-list'),
+        clientsList: document.getElementById('clients-list'),
+        itemsList: document.getElementById('items-list'),
+        confirmModal: document.getElementById('confirm-modal'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        confirmCancel: document.getElementById('confirm-cancel'),
+        confirmOk: document.getElementById('confirm-ok'),
+        btnDriveConnect: document.getElementById('btn-drive-connect'),
+        btnDriveSettings: document.getElementById('btn-drive-settings'),
+        driveStatusDot: document.getElementById('drive-status-dot'),
+        driveBtnLabel: document.getElementById('drive-btn-label'),
+        driveModal: document.getElementById('drive-modal'),
+        btnCloseDriveModal: document.getElementById('btn-close-drive-modal'),
+        driveModalStatus: document.getElementById('drive-modal-status'),
+        gdriveClientId: document.getElementById('gdrive-client-id'),
+        btnDriveAuth: document.getElementById('btn-drive-auth'),
+        btnDriveSyncNow: document.getElementById('btn-drive-sync-now'),
+        btnDriveDisconnect: document.getElementById('btn-drive-disconnect'),
+        currentOriginText: document.getElementById('current-origin-text'),
+        btnCopyOrigin: document.getElementById('btn-copy-origin'),
+        btnExportJson: document.getElementById('btn-export-json'),
+        inputImportJson: document.getElementById('input-import-json'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      // Toast helper
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = type === 'success'
+          ? 'bg-emerald-600 text-white'
+          : type === 'error'
+            ? 'bg-red-600 text-white'
+            : 'bg-slate-900 text-white';
+        toast.className = `toast-item px-4 py-2.5 rounded-lg shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 ${colors}`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 250);
+        }, 2800);
+      }
+
+      // Confirmation modal helper (replaces window.confirm)
+      let confirmCallback = null;
+      function openConfirm(title, message, onConfirm) {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        confirmCallback = onConfirm;
+        els.confirmModal.classList.remove('hidden');
+        els.confirmModal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        els.confirmModal.classList.add('hidden');
+        els.confirmModal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      els.confirmCancel.addEventListener('click', closeConfirm);
+      els.confirmOk.addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') {
+          confirmCallback();
+        }
+        closeConfirm();
+      });
+
+      // Calculations
+      function computeTotals() {
+        const subtotal = state.items.reduce((sum, item) => {
+          const q = Math.max(0, Number(item.qty) || 0);
+          const p = Math.max(0, Number(item.price) || 0);
+          return sum + q * p;
+        }, 0);
+
+        const rawDisc = Math.max(0, Number(state.discountValue) || 0);
+        let discountAmount = state.discountType === 'percent'
+          ? subtotal * (Math.min(rawDisc, 100) / 100)
+          : Math.min(rawDisc, subtotal);
+
+        const taxableBase = Math.max(0, subtotal - discountAmount);
+        const taxRate = Math.max(0, Number(state.taxRate) || 0);
+        const taxAmount = taxableBase * (taxRate / 100);
+        const grandTotal = taxableBase + taxAmount;
+
+        return { subtotal, discountAmount, taxAmount, grandTotal, taxRate, rawDisc };
+      }
+
+      function updateTotalsUI() {
+        const { subtotal, discountAmount, taxAmount, grandTotal, taxRate, rawDisc } = computeTotals();
+        const cur = state.currency;
+
+        els.calcSubtotal.textContent = formatMoney(subtotal, cur);
+        els.calcDiscount.textContent = discountAmount > 0 ? `- ${formatMoney(discountAmount, cur)}` : formatMoney(0, cur);
+        els.calcTax.textContent = formatMoney(taxAmount, cur);
+        els.calcGrandTotal.textContent = formatMoney(grandTotal, cur);
+        els.headerGrandTotal.textContent = formatMoney(grandTotal, cur);
+
+        // Print-only labels & hiding zero rows in print
+        if (rawDisc > 0) {
+          els.discountRow.classList.remove('is-empty-print');
+          els.printDiscountLabel.textContent = state.discountType === 'percent' ? `(${rawDisc}%)` : '';
+        } else {
+          els.discountRow.classList.add('is-empty-print');
+          els.printDiscountLabel.textContent = '';
+        }
+
+        if (taxRate > 0) {
+          els.taxRow.classList.remove('is-empty-print');
+          els.printTaxRate.textContent = `(${taxRate}%)`;
+        } else {
+          els.taxRow.classList.add('is-empty-print');
+          els.printTaxRate.textContent = '';
+        }
+      }
+
+      // Render Mode UI
+      function renderModeUI() {
+        const isQuote = state.mode === 'quotation';
+
+        els.btnModeQuote.className = isQuote
+          ? 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-md bg-white text-slate-900 shadow-xs transition-colors'
+          : 'px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md text-slate-300 hover:text-white transition-colors';
+
+        els.btnModeInvoice.className = !isQuote
+          ? 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-md bg-white text-slate-900 shadow-xs transition-colors'
+          : 'px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md text-slate-300 hover:text-white transition-colors';
+
+        els.btnConvertInvoice.classList.toggle('hidden', !isQuote);
+        els.btnConvertInvoice.classList.toggle('inline-flex', isQuote);
+
+        els.docTypeHeading.className = isQuote
+          ? 'inline-block text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0095DA] uppercase'
+          : 'inline-block text-2xl sm:text-3xl font-extrabold tracking-tight text-[#EAB308] uppercase';
+        els.docTypeHeading.textContent = isQuote ? 'QUOTATION' : 'INVOICE';
+        els.labelClientSection.textContent = isQuote ? 'Client' : 'Bill To';
+        els.labelDocNumber.textContent = isQuote ? 'Quote No.' : 'Invoice No.';
+        els.labelSecondaryDate.textContent = isQuote ? 'Valid Until' : 'Due Date';
+        els.summaryTotalLabel.textContent = isQuote ? 'Total Quoted' : 'Amount Due';
+        els.docFooterNote.textContent = isQuote
+          ? 'This quotation is valid until the date specified above.'
+          : 'Thank you for your business. Please remit payment by the due date.';
+      }
+
+      // Render Logo
+      function renderLogo() {
+        const h = Math.min(220, Math.max(48, Number(state.business.logoHeight) || 110));
+        state.business.logoHeight = h;
+        els.logoPreview.style.height = h + 'px';
+        els.logoSizeSlider.value = h;
+        els.logoSizeVal.textContent = h + 'px';
+
+        if (state.business.logo) {
+          els.logoPreview.src = state.business.logo;
+          els.logoPreviewWrap.classList.remove('hidden');
+          els.logoPreviewWrap.classList.add('flex');
+          els.logoUploadLabel.classList.add('hidden');
+        } else {
+          els.logoPreview.src = '';
+          els.logoPreviewWrap.classList.add('hidden');
+          els.logoPreviewWrap.classList.remove('flex');
+          els.logoUploadLabel.classList.remove('hidden');
+        }
+      }
+
+      // Render Line Items
+      function renderLineItems() {
+        els.lineItemsBody.innerHTML = '';
+
+        if (state.items.length === 0) {
+          const emptyTr = document.createElement('tr');
+          emptyTr.innerHTML = `
+            <td colspan="5" class="py-6 text-center text-sm text-slate-400">
+              No line items yet. Click "Add Line Item" below to get started.
+            </td>
+          `;
+          els.lineItemsBody.appendChild(emptyTr);
+          updateTotalsUI();
+          return;
+        }
+
+        state.items.forEach((item) => {
+          const tr = document.createElement('tr');
+          tr.className = 'group align-top hover:bg-slate-50/60 transition-colors';
+          tr.dataset.itemId = item.id;
+
+          const lineTotal = (Math.max(0, Number(item.qty) || 0)) * (Math.max(0, Number(item.price) || 0));
+
+          tr.innerHTML = `
+            <td class="py-3 pr-3">
+              <input type="text" data-field="description" placeholder="Item or service description"
+                class="doc-input font-medium text-slate-900 text-sm" />
+              <textarea rows="1" data-field="notes" placeholder="Optional specs / notes..."
+                class="doc-input text-xs text-slate-500 mt-1 ${item.notes ? '' : 'is-empty-print'}"></textarea>
+            </td>
+            <td class="py-3 px-2">
+              <input type="number" min="0" step="any" data-field="qty"
+                class="doc-input text-right text-slate-900 tabular-nums text-sm" />
+            </td>
+            <td class="py-3 px-2">
+              <input type="number" min="0" step="0.01" data-field="price"
+                class="doc-input text-right text-slate-900 tabular-nums text-sm" />
+            </td>
+            <td class="py-3 pl-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap pt-3.5" data-role="line-total">
+              ${formatMoney(lineTotal, state.currency)}
+            </td>
+            <td class="no-print py-3 pl-2 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1 pt-0.5">
+                <button type="button" data-action="save-item" title="Save to Frequent Items"
+                  class="p-1 text-slate-400 hover:text-slate-800 rounded transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                  </svg>
+                </button>
+                <button type="button" data-action="remove-row" title="Remove row"
+                  class="p-1 text-slate-400 hover:text-red-600 rounded transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </td>
+          `;
+
+          // Populate values safely
+          const descInput = tr.querySelector('[data-field="description"]');
+          const notesInput = tr.querySelector('[data-field="notes"]');
+          const qtyInput = tr.querySelector('[data-field="qty"]');
+          const priceInput = tr.querySelector('[data-field="price"]');
+
+          descInput.value = item.description || '';
+          notesInput.value = item.notes || '';
+          qtyInput.value = item.qty ?? 1;
+          priceInput.value = item.price ?? 0;
+
+          els.lineItemsBody.appendChild(tr);
+        });
+
+        updateTotalsUI();
+      }
+
+      // Sync all state -> form fields
+      function renderDocument() {
+        renderModeUI();
+        renderLogo();
+
+        els.currencySelect.value = state.currency;
+        els.bizAddress.value = state.business.address || '';
+        els.bizContact.value = state.business.contact || '';
+
+        els.docNumber.value = state.docNumber || '';
+        els.docIssueDate.value = state.issueDate || '';
+        els.printIssueDate.textContent = formatDisplayDate(state.issueDate);
+        els.docSecondaryDate.value = state.secondaryDate || '';
+        els.printSecondaryDate.textContent = formatDisplayDate(state.secondaryDate);
+
+        els.clientName.value = state.client.name || '';
+        els.clientCompany.value = state.client.company || '';
+        els.clientAddress.value = state.client.address || '';
+        els.clientContact.value = state.client.contact || '';
+
+        els.docTerms.value = state.terms || '';
+        els.docNotes.value = state.notes || '';
+        els.docNotes.classList.toggle('is-empty-print', !(state.notes && state.notes.trim()));
+
+        els.discountType.value = state.discountType;
+        els.discountValue.value = state.discountValue;
+        els.taxLabel.value = state.taxLabel;
+        els.taxRate.value = state.taxRate;
+
+        renderLineItems();
+      }
+
+      // Render Library Panels
+      function renderHistory() {
+        const all = readStore(KEYS.HISTORY, []);
+        els.historyCountBadge.textContent = String(all.length);
+
+        const filter = els.historyFilter.value;
+        const filtered = filter === 'all' ? all : all.filter(d => d.mode === filter);
+
+        els.historyList.innerHTML = '';
+        if (filtered.length === 0) {
+          els.historyList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-200 rounded-lg">No saved documents yet. Click "Save" in the top bar to store a quote or invoice.</div>`;
+          return;
+        }
+
+        filtered.forEach((doc) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50/50 space-y-2 transition-colors';
+
+          const isQuote = doc.mode === 'quotation';
+          const badgeClass = isQuote ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+          const badgeText = isQuote ? 'QUOTE' : 'INVOICE';
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeClass}">${badgeText}</span>
+                  <span class="text-xs font-bold text-slate-900 truncate"></span>
+                </div>
+                <div class="text-xs text-slate-600 truncate mt-0.5" data-role="client"></div>
+                <div class="text-[11px] text-slate-400 mt-0.5" data-role="meta"></div>
+              </div>
+              <div class="text-xs font-bold text-slate-900 whitespace-nowrap" data-role="total"></div>
+            </div>
+            <div class="flex items-center gap-2 pt-1 border-t border-slate-200/70">
+              <button type="button" data-action="load-doc" class="flex-1 py-1 rounded text-xs font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 transition-colors">
+                Reload
+              </button>
+              <button type="button" data-action="delete-doc" class="px-2.5 py-1 rounded text-xs font-medium text-red-600 hover:bg-red-50 transition-colors">
+                Delete
+              </button>
+            </div>
+          `;
+
+          card.querySelector('.text-xs.font-bold.text-slate-900').textContent = doc.docNumber || 'Untitled';
+          card.querySelector('[data-role="client"]').textContent = doc.client?.company || doc.client?.name || 'No Client';
+          card.querySelector('[data-role="meta"]').textContent = formatDisplayDate(doc.issueDate);
+          card.querySelector('[data-role="total"]').textContent = formatMoney(doc.cachedTotal || 0, doc.currency);
+
+          card.querySelector('[data-action="load-doc"]').addEventListener('click', () => {
+            loadDocumentIntoState(doc);
+            showToast(`Loaded ${doc.docNumber}`, 'success');
+          });
+
+          card.querySelector('[data-action="delete-doc"]').addEventListener('click', () => {
+            openConfirm(
+              'Delete Saved Document',
+              `Remove ${doc.docNumber} from your saved history?`,
+              () => {
+                const updated = readStore(KEYS.HISTORY, []).filter(d => d.id !== doc.id);
+                writeStore(KEYS.HISTORY, updated);
+                renderHistory();
+                pushToDrive(true);
+                showToast('Document removed from history');
+              }
+            );
+          });
+
+          els.historyList.appendChild(card);
+        });
+      }
+
+      function renderClients() {
+        const clients = readStore(KEYS.CLIENTS, []);
+        els.clientsList.innerHTML = '';
+
+        if (clients.length === 0) {
+          els.clientsList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-200 rounded-lg">No saved clients yet. Fill in client details and click "Save Client".</div>`;
+          return;
+        }
+
+        clients.forEach((c) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-lg border border-slate-200 bg-slate-50/50 flex items-start justify-between gap-2';
+          card.innerHTML = `
+            <button type="button" data-action="use-client" class="text-left flex-1 min-w-0 hover:opacity-80">
+              <div class="text-xs font-bold text-slate-900 truncate" data-role="cname"></div>
+              <div class="text-xs text-slate-600 truncate" data-role="ccompany"></div>
+              <div class="text-[11px] text-slate-400 truncate" data-role="ccontact"></div>
+            </button>
+            <button type="button" data-action="del-client" title="Delete client" class="p-1 text-slate-400 hover:text-red-600 rounded">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          `;
+
+          card.querySelector('[data-role="cname"]').textContent = c.name || 'Unnamed Client';
+          card.querySelector('[data-role="ccompany"]').textContent = c.company || '';
+          card.querySelector('[data-role="ccontact"]').textContent = c.contact || '';
+
+          card.querySelector('[data-action="use-client"]').addEventListener('click', () => {
+            state.client = {
+              name: c.name || '',
+              company: c.company || '',
+              address: c.address || '',
+              contact: c.contact || ''
+            };
+            renderDocument();
+            showToast(`Selected client: ${c.company || c.name}`, 'success');
+          });
+
+          card.querySelector('[data-action="del-client"]').addEventListener('click', () => {
+            const updated = readStore(KEYS.CLIENTS, []).filter(item => item.id !== c.id);
+            writeStore(KEYS.CLIENTS, updated);
+            renderClients();
+            pushToDrive(true);
+            showToast('Client deleted');
+          });
+
+          els.clientsList.appendChild(card);
+        });
+      }
+
+      function renderFrequentItems() {
+        const items = readStore(KEYS.ITEMS, []);
+        els.itemsList.innerHTML = '';
+
+        if (items.length === 0) {
+          els.itemsList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 border border-dashed border-slate-200 rounded-lg">No saved items yet. Click the bookmark icon on any line item row to save it here.</div>`;
+          return;
+        }
+
+        items.forEach((it) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1.5';
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 truncate" data-role="idesc"></div>
+                <div class="text-[11px] text-slate-500 truncate" data-role="inotes"></div>
+              </div>
+              <div class="text-xs font-semibold text-slate-900 whitespace-nowrap" data-role="iprice"></div>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" data-action="insert-item" class="flex-1 py-1 rounded text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 transition-colors">
+                + Insert into Document
+              </button>
+              <button type="button" data-action="del-item" class="px-2 py-1 rounded text-xs font-medium text-red-600 hover:bg-red-50 transition-colors">
+                Delete
+              </button>
+            </div>
+          `;
+
+          card.querySelector('[data-role="idesc"]').textContent = it.description || 'Untitled Item';
+          card.querySelector('[data-role="inotes"]').textContent = it.notes || '';
+          card.querySelector('[data-role="iprice"]').textContent = formatMoney(Number(it.price) || 0, state.currency);
+
+          card.querySelector('[data-action="insert-item"]').addEventListener('click', () => {
+            state.items.push({
+              id: uid(),
+              description: it.description || '',
+              notes: it.notes || '',
+              qty: 1,
+              price: Number(it.price) || 0
+            });
+            renderLineItems();
+            showToast('Item inserted into table', 'success');
+          });
+
+          card.querySelector('[data-action="del-item"]').addEventListener('click', () => {
+            const updated = readStore(KEYS.ITEMS, []).filter(x => x.id !== it.id);
+            writeStore(KEYS.ITEMS, updated);
+            renderFrequentItems();
+            pushToDrive(true);
+            showToast('Saved item removed');
+          });
+
+          els.itemsList.appendChild(card);
+        });
+      }
+
+      function loadDocumentIntoState(doc) {
+        state.id = doc.id || uid();
+        state.mode = doc.mode || 'quotation';
+        state.currency = doc.currency || 'MYR';
+        state.docNumber = doc.docNumber || nextDocNumber(state.mode);
+        state.issueDate = doc.issueDate || todayISO();
+        state.secondaryDate = doc.secondaryDate || addDaysISO(state.issueDate, 14);
+        state.terms = doc.terms || '';
+        state.notes = doc.notes || '';
+        state.business = doc.business ? { ...doc.business } : { ...state.business };
+        state.client = doc.client ? { ...doc.client } : { name: '', company: '', address: '', contact: '' };
+        state.items = Array.isArray(doc.items) ? doc.items.map(i => ({ ...i, id: i.id || uid() })) : [];
+        state.discountType = doc.discountType || 'percent';
+        state.discountValue = Number(doc.discountValue) || 0;
+        state.taxLabel = doc.taxLabel || 'SST / Tax';
+        state.taxRate = Number(doc.taxRate) || 0;
+        renderDocument();
+      }
+
+      // Library Tabs & Drawer toggle
+      function openLibraryTab(tabName) {
+        els.libraryPanel.classList.remove('hidden');
+        document.querySelectorAll('.lib-tab').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'lib-tab py-2.5 text-center border-b-2 border-slate-900 text-slate-900 bg-white'
+            : 'lib-tab py-2.5 text-center border-b-2 border-transparent hover:text-slate-900';
+        });
+        document.querySelectorAll('.lib-content').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+        });
+      }
+
+      document.querySelectorAll('.lib-tab').forEach((btn) => {
+        btn.addEventListener('click', () => openLibraryTab(btn.dataset.tab));
+      });
+
+      els.btnToggleLibrary.addEventListener('click', () => {
+        const isDesktop = window.innerWidth >= 1024;
+        if (isDesktop) {
+          if (els.libraryPanel.classList.contains('lg:hidden')) {
+            els.libraryPanel.classList.remove('lg:hidden', 'hidden');
+            els.libraryPanel.classList.add('lg:block');
+          } else {
+            els.libraryPanel.classList.remove('lg:block');
+            els.libraryPanel.classList.add('lg:hidden', 'hidden');
+          }
+        } else {
+          els.libraryPanel.classList.toggle('hidden');
+          if (!els.libraryPanel.classList.contains('hidden')) {
+            els.libraryPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+      });
+
+      els.btnCloseLibrary.addEventListener('click', () => {
+        els.libraryPanel.classList.add('hidden');
+      });
+
+      els.btnPickClient.addEventListener('click', () => {
+        openLibraryTab('clients');
+        els.libraryPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      els.btnPickItem.addEventListener('click', () => {
+        openLibraryTab('items');
+        els.libraryPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      // Event Listeners: Mode Switcher & Convert
+      els.btnModeQuote.addEventListener('click', () => {
+        if (state.mode === 'quotation') return;
+        state.mode = 'quotation';
+        if (state.docNumber.startsWith('INV-')) {
+          state.docNumber = nextDocNumber('quotation');
+        }
+        renderDocument();
+      });
+
+      els.btnModeInvoice.addEventListener('click', () => {
+        if (state.mode === 'invoice') return;
+        state.mode = 'invoice';
+        if (state.docNumber.startsWith('QT-')) {
+          state.docNumber = nextDocNumber('invoice');
+        }
+        renderDocument();
+      });
+
+      els.btnConvertInvoice.addEventListener('click', () => {
+        state.id = uid();
+        state.mode = 'invoice';
+        state.docNumber = nextDocNumber('invoice');
+        bumpDocCounter('invoice');
+        state.issueDate = todayISO();
+        state.secondaryDate = addDaysISO(state.issueDate, 14);
+        renderDocument();
+        showToast(`Converted to Invoice ${state.docNumber}`, 'success');
+      });
+
+      els.btnRegenNumber.addEventListener('click', () => {
+        bumpDocCounter(state.mode);
+        state.docNumber = nextDocNumber(state.mode);
+        els.docNumber.value = state.docNumber;
+        showToast(`Updated number to ${state.docNumber}`);
+      });
+
+      // Event Listeners: Inputs -> State
+      els.currencySelect.addEventListener('change', (e) => {
+        state.currency = e.target.value;
+        renderLineItems();
+        renderFrequentItems();
+      });
+
+      els.bizAddress.addEventListener('input', (e) => { state.business.address = e.target.value; });
+      els.bizContact.addEventListener('input', (e) => { state.business.contact = e.target.value; });
+
+      els.docNumber.addEventListener('input', (e) => {
+        state.docNumber = e.target.value;
+        syncCounterFromDocNumber(state.mode, state.docNumber);
+      });
+      els.docIssueDate.addEventListener('input', (e) => {
+        state.issueDate = e.target.value;
+        els.printIssueDate.textContent = formatDisplayDate(state.issueDate);
+      });
+      els.docSecondaryDate.addEventListener('input', (e) => {
+        state.secondaryDate = e.target.value;
+        els.printSecondaryDate.textContent = formatDisplayDate(state.secondaryDate);
+      });
+
+      els.clientName.addEventListener('input', (e) => { state.client.name = e.target.value; });
+      els.clientCompany.addEventListener('input', (e) => { state.client.company = e.target.value; });
+      els.clientAddress.addEventListener('input', (e) => { state.client.address = e.target.value; });
+      els.clientContact.addEventListener('input', (e) => { state.client.contact = e.target.value; });
+
+      els.termsPreset.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        state.terms = e.target.value;
+        els.docTerms.value = state.terms;
+        if (e.target.value.includes('7')) {
+          state.secondaryDate = addDaysISO(state.issueDate, 7);
+        } else if (e.target.value.includes('14')) {
+          state.secondaryDate = addDaysISO(state.issueDate, 14);
+        } else if (e.target.value.includes('30')) {
+          state.secondaryDate = addDaysISO(state.issueDate, 30);
+        } else if (e.target.value === 'Due on Receipt') {
+          state.secondaryDate = state.issueDate;
+        }
+        els.docSecondaryDate.value = state.secondaryDate;
+        els.printSecondaryDate.textContent = formatDisplayDate(state.secondaryDate);
+        e.target.value = '';
+      });
+
+      els.docTerms.addEventListener('input', (e) => { state.terms = e.target.value; });
+      els.docNotes.addEventListener('input', (e) => {
+        state.notes = e.target.value;
+        els.docNotes.classList.toggle('is-empty-print', !(state.notes && state.notes.trim()));
+      });
+
+      els.discountType.addEventListener('change', (e) => {
+        state.discountType = e.target.value;
+        updateTotalsUI();
+      });
+      els.discountValue.addEventListener('input', (e) => {
+        state.discountValue = e.target.value;
+        updateTotalsUI();
+      });
+      els.taxLabel.addEventListener('input', (e) => {
+        state.taxLabel = e.target.value;
+      });
+      els.taxRate.addEventListener('input', (e) => {
+        state.taxRate = e.target.value;
+        updateTotalsUI();
+      });
+
+      // Logo Upload & Remove
+      els.logoInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          showToast('Logo image is larger than 2 MB. Please choose a smaller file.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.business.logo = reader.result;
+          renderLogo();
+          showToast('Logo uploaded', 'success');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      els.logoSizeSlider.addEventListener('input', (e) => {
+        const h = parseInt(e.target.value, 10) || 110;
+        state.business.logoHeight = h;
+        els.logoPreview.style.height = h + 'px';
+        els.logoSizeVal.textContent = h + 'px';
+      });
+
+      els.btnRemoveLogo.addEventListener('click', () => {
+        state.business.logo = '';
+        renderLogo();
+        showToast('Logo removed');
+      });
+
+      // Line Items Table Event Delegation
+      els.lineItemsBody.addEventListener('input', (e) => {
+        const tr = e.target.closest('tr[data-item-id]');
+        if (!tr) return;
+        const item = state.items.find(i => i.id === tr.dataset.itemId);
+        if (!item) return;
+
+        const field = e.target.dataset.field;
+        if (!field) return;
+
+        if (field === 'qty' || field === 'price') {
+          item[field] = parseFloat(e.target.value) || 0;
+          const totalCell = tr.querySelector('[data-role="line-total"]');
+          const lineTotal = Math.max(0, item.qty) * Math.max(0, item.price);
+          totalCell.textContent = formatMoney(lineTotal, state.currency);
+          updateTotalsUI();
+        } else if (field === 'notes') {
+          item.notes = e.target.value;
+          e.target.classList.toggle('is-empty-print', !(item.notes && item.notes.trim()));
+        } else {
+          item[field] = e.target.value;
+        }
+      });
+
+      els.lineItemsBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const tr = btn.closest('tr[data-item-id]');
+        if (!tr) return;
+        const itemId = tr.dataset.itemId;
+        const action = btn.dataset.action;
+
+        if (action === 'remove-row') {
+          state.items = state.items.filter(i => i.id !== itemId);
+          renderLineItems();
+        } else if (action === 'save-item') {
+          const item = state.items.find(i => i.id === itemId);
+          if (!item || !item.description.trim()) {
+            showToast('Enter an item description before saving', 'error');
+            return;
+          }
+          const saved = readStore(KEYS.ITEMS, []);
+          saved.unshift({
+            id: uid(),
+            description: item.description.trim(),
+            notes: (item.notes || '').trim(),
+            price: Number(item.price) || 0
+          });
+          writeStore(KEYS.ITEMS, saved);
+          renderFrequentItems();
+          pushToDrive(true);
+          showToast('Saved to Frequent Items', 'success');
+        }
+      });
+
+      els.btnAddRow.addEventListener('click', () => {
+        state.items.push({
+          id: uid(),
+          description: '',
+          notes: '',
+          qty: 1,
+          price: 0
+        });
+        renderLineItems();
+      });
+
+      // Save Business Profile
+      els.btnSaveBusinessProfile.addEventListener('click', () => {
+        const ok = writeStore(KEYS.BUSINESS, state.business);
+        if (ok) {
+          pushToDrive(true);
+          showToast('Business profile saved', 'success');
+        } else {
+          showToast('Could not save (logo image may exceed storage limit)', 'error');
+        }
+      });
+
+      // Save Client
+      els.btnSaveClient.addEventListener('click', () => {
+        if (!state.client.name.trim() && !state.client.company.trim()) {
+          showToast('Enter a client name or company first', 'error');
+          return;
+        }
+        const clients = readStore(KEYS.CLIENTS, []);
+        clients.unshift({
+          id: uid(),
+          name: state.client.name.trim(),
+          company: state.client.company.trim(),
+          address: state.client.address.trim(),
+          contact: state.client.contact.trim()
+        });
+        writeStore(KEYS.CLIENTS, clients);
+        renderClients();
+        pushToDrive(true);
+        showToast('Client saved', 'success');
+      });
+
+      // Save Document to History
+      els.btnSaveDoc.addEventListener('click', () => {
+        const { grandTotal } = computeTotals();
+        const history = readStore(KEYS.HISTORY, []);
+        const snapshot = {
+          id: state.id,
+          mode: state.mode,
+          currency: state.currency,
+          docNumber: state.docNumber,
+          issueDate: state.issueDate,
+          secondaryDate: state.secondaryDate,
+          terms: state.terms,
+          notes: state.notes,
+          business: { ...state.business },
+          client: { ...state.client },
+          items: state.items.map(i => ({ ...i })),
+          discountType: state.discountType,
+          discountValue: state.discountValue,
+          taxLabel: state.taxLabel,
+          taxRate: state.taxRate,
+          cachedTotal: grandTotal,
+          savedAt: new Date().toISOString()
+        };
+
+        const idx = history.findIndex(d => d.id === state.id);
+        if (idx >= 0) {
+          history[idx] = snapshot;
+        } else {
+          history.unshift(snapshot);
+          const match = String(state.docNumber || '').trim().match(/(\d+)$/);
+          const counters = getCounters();
+          const currentNum = match ? parseInt(match[1], 10) : (counters[state.mode] || 1);
+          counters[state.mode] = Math.max(counters[state.mode] || 1, currentNum + 1);
+          writeStore(KEYS.COUNTER, counters);
+        }
+
+        if (writeStore(KEYS.HISTORY, history)) {
+          renderHistory();
+          pushToDrive(true);
+          showToast(`Saved ${state.docNumber} to history`, 'success');
+        } else {
+          showToast('Storage full. Try removing old documents or using a smaller logo.', 'error');
+        }
+      });
+
+      // New Blank Document
+      els.btnNewDoc.addEventListener('click', () => {
+        openConfirm(
+          'Start New Document',
+          'Create a blank document? Your saved business profile will be kept, and unsaved edits to the current document will be cleared.',
+          () => {
+            state.id = uid();
+            state.docNumber = nextDocNumber(state.mode);
+            state.issueDate = todayISO();
+            state.secondaryDate = addDaysISO(state.issueDate, 14);
+            state.client = { name: '', company: '', address: '', contact: '' };
+            state.items = [{ id: uid(), description: '', notes: '', qty: 1, price: 0 }];
+            state.discountValue = 0;
+            renderDocument();
+            showToast('Started new document');
+          }
+        );
+      });
+
+      // History Filter
+      els.historyFilter.addEventListener('change', renderHistory);
+
+      function loadImageDims(dataUrl) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ w: img.naturalWidth || 300, h: img.naturalHeight || 100, img });
+          img.onerror = () => resolve(null);
+          img.src = dataUrl;
+        });
+      }
+
+      function inferImageFormat(dataUrl) {
+        if (!dataUrl) return 'PNG';
+        if (dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg')) return 'JPEG';
+        if (dataUrl.startsWith('data:image/webp')) return 'WEBP';
+        return 'PNG';
+      }
+
+      // Save PDF directly using vector jsPDF (exact A4 fit-to-page on every screen)
+      els.btnDownloadPdf.addEventListener('click', async () => {
+        const filename = `${(state.docNumber || state.mode || 'document').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          showToast('PDF library still loading or offline. Trying Print...', 'info');
+          window.print();
+          return;
+        }
+
+        showToast('Generating A4 PDF...', 'info');
+        try {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+          const pageW = 210;
+          const pageH = 297;
+          const margin = 14;
+          const rightX = pageW - margin;
+          const contentW = pageW - margin * 2;
+
+          const isQuote = state.mode === 'quotation';
+          const { subtotal, discountAmount, taxAmount, grandTotal, taxRate, rawDisc } = computeTotals();
+          const cur = state.currency;
+
+          let leftY = 15;
+          // Logo (scaled to user's chosen logoHeight)
+          if (state.business.logo) {
+            const info = await loadImageDims(state.business.logo);
+            if (info) {
+              const chosenPx = Math.min(220, Math.max(48, Number(state.business.logoHeight) || 110));
+              const targetH = chosenPx * 0.264583; // px to mm at 96dpi
+              const maxW = 95;
+              const ratio = Math.min(targetH / info.h, maxW / info.w);
+              const drawW = info.w * ratio;
+              const drawH = info.h * ratio;
+              doc.addImage(state.business.logo, inferImageFormat(state.business.logo), margin, leftY, drawW, drawH);
+              leftY += drawH + 4;
+            }
+          }
+
+          // Business address & contact
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.setTextColor(71, 85, 105);
+          if (state.business.address && state.business.address.trim()) {
+            const addrLines = doc.splitTextToSize(state.business.address.trim(), 90);
+            doc.text(addrLines, margin, leftY);
+            leftY += addrLines.length * 4.4;
+          }
+          if (state.business.contact && state.business.contact.trim()) {
+            const contactLines = doc.splitTextToSize(state.business.contact.trim(), 90);
+            doc.text(contactLines, margin, leftY + 1);
+            leftY += contactLines.length * 4.4 + 1;
+          }
+
+          // Right header: QUOTATION / INVOICE + Metadata
+          let rightY = 21;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(22);
+          if (isQuote) {
+            doc.setTextColor(0, 149, 218); // #0095DA
+          } else {
+            doc.setTextColor(234, 179, 8); // #EAB308
+          }
+          doc.text(isQuote ? 'QUOTATION' : 'INVOICE', rightX, rightY, { align: 'right' });
+
+          rightY += 8;
+          const metaRows = [
+            [isQuote ? 'Quote No.' : 'Invoice No.', state.docNumber || ''],
+            ['Issue Date', formatDisplayDate(state.issueDate)],
+            [isQuote ? 'Valid Until' : 'Due Date', formatDisplayDate(state.secondaryDate)]
+          ];
+          doc.setFontSize(9.5);
+          metaRows.forEach(([label, val], i) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(100, 116, 139);
+            doc.text(label, rightX - 38, rightY, { align: 'right' });
+            doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
+            doc.setTextColor(15, 23, 42);
+            doc.text(String(val || ''), rightX, rightY, { align: 'right' });
+            rightY += 5.2;
+          });
+
+          let y = Math.max(leftY, rightY) + 4;
+          doc.setDrawColor(15, 23, 42);
+          doc.setLineWidth(0.6);
+          doc.line(margin, y, rightX, y);
+          y += 7;
+
+          // Client & Payment Terms Row
+          const colGap = 10;
+          const colW = (contentW - colGap) / 2;
+          const col2X = margin + colW + colGap;
+
+          let cY = y;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text(isQuote ? 'CLIENT' : 'BILL TO', margin, cY);
+          cY += 5;
+
+          if (state.client.name && state.client.name.trim()) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(11);
+            doc.setTextColor(15, 23, 42);
+            const lines = doc.splitTextToSize(state.client.name.trim(), colW);
+            doc.text(lines, margin, cY);
+            cY += lines.length * 4.8;
+          }
+          if (state.client.company && state.client.company.trim()) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.setTextColor(51, 65, 85);
+            const lines = doc.splitTextToSize(state.client.company.trim(), colW);
+            doc.text(lines, margin, cY);
+            cY += lines.length * 4.4;
+          }
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.setTextColor(71, 85, 105);
+          if (state.client.address && state.client.address.trim()) {
+            const lines = doc.splitTextToSize(state.client.address.trim(), colW);
+            doc.text(lines, margin, cY + 0.5);
+            cY += lines.length * 4.2 + 0.5;
+          }
+          if (state.client.contact && state.client.contact.trim()) {
+            const lines = doc.splitTextToSize(state.client.contact.trim(), colW);
+            doc.text(lines, margin, cY + 0.5);
+            cY += lines.length * 4.2 + 0.5;
+          }
+
+          let tY = y;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text('PAYMENT TERMS', col2X, tY);
+          tY += 5;
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9.5);
+          doc.setTextColor(51, 65, 85);
+          if (state.terms && state.terms.trim()) {
+            const lines = doc.splitTextToSize(state.terms.trim(), colW);
+            doc.text(lines, col2X, tY);
+            tY += lines.length * 4.4;
+          }
+          tY += 3;
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.3);
+          doc.roundedRect(col2X, tY, colW, 11, 2, 2, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text(isQuote ? 'TOTAL QUOTED' : 'AMOUNT DUE', col2X + 4, tY + 6.8);
+          doc.setFontSize(12);
+          doc.setTextColor(15, 23, 42);
+          doc.text(formatMoney(grandTotal, cur), rightX - 4, tY + 7, { align: 'right' });
+          tY += 13;
+
+          y = Math.max(cY, tY) + 5;
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.3);
+          doc.line(margin, y, rightX, y);
+          y += 7;
+
+          // Table Header
+          const qtyX = margin + 108;
+          const priceX = margin + 144;
+          const drawTableHeader = (currY) => {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(71, 85, 105);
+            doc.text('ITEM / SERVICE DESCRIPTION', margin, currY);
+            doc.text('QTY', qtyX, currY, { align: 'right' });
+            doc.text('UNIT PRICE', priceX, currY, { align: 'right' });
+            doc.text('TOTAL', rightX, currY, { align: 'right' });
+            doc.setDrawColor(15, 23, 42);
+            doc.setLineWidth(0.5);
+            doc.line(margin, currY + 2.5, rightX, currY + 2.5);
+            return currY + 7.5;
+          };
+
+          y = drawTableHeader(y);
+
+          // Table Rows
+          state.items.forEach((item) => {
+            const descLines = doc.splitTextToSize((item.description || '').trim() || ' ', 92);
+            const noteLines = item.notes && item.notes.trim() ? doc.splitTextToSize(item.notes.trim(), 92) : [];
+            const rowH = descLines.length * 4.5 + noteLines.length * 3.8 + 5;
+
+            if (y + rowH > pageH - 25) {
+              doc.addPage();
+              y = drawTableHeader(18);
+            }
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.setTextColor(15, 23, 42);
+            doc.text(descLines, margin, y);
+
+            const lineTotal = Math.max(0, Number(item.qty) || 0) * Math.max(0, Number(item.price) || 0);
+            const priceText = Number(item.price || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            doc.setFont('helvetica', 'normal');
+            doc.text(String(item.qty ?? 0), qtyX, y, { align: 'right' });
+            doc.text(priceText, priceX, y, { align: 'right' });
+            doc.setFont('helvetica', 'bold');
+            doc.text(formatMoney(lineTotal, cur), rightX, y, { align: 'right' });
+
+            let itemBottomY = y + descLines.length * 4.5;
+            if (noteLines.length > 0) {
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(8);
+              doc.setTextColor(100, 116, 139);
+              doc.text(noteLines, margin, itemBottomY);
+              itemBottomY += noteLines.length * 3.8;
+            }
+
+            y = itemBottomY + 2.5;
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.25);
+            doc.line(margin, y, rightX, y);
+            y += 5.5;
+          });
+
+          // Notes & Totals Block
+          const notesLines = state.notes && state.notes.trim() ? doc.splitTextToSize(state.notes.trim(), 94) : [];
+          const neededH = Math.max(notesLines.length * 4.2 + 12, 36);
+          if (y + neededH > pageH - 22) {
+            doc.addPage();
+            y = 20;
+          }
+
+          let nY = y + 2;
+          if (notesLines.length > 0) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(148, 163, 184);
+            doc.text('NOTES & TERMS / BANK DETAILS', margin, nY);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(71, 85, 105);
+            doc.text(notesLines, margin, nY + 5);
+          }
+
+          let totY = y + 2;
+          const totLabelX = margin + 106;
+          doc.setFontSize(9.5);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(71, 85, 105);
+          doc.text('Subtotal', totLabelX, totY);
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(15, 23, 42);
+          doc.text(formatMoney(subtotal, cur), rightX, totY, { align: 'right' });
+          totY += 6;
+
+          if (rawDisc > 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(71, 85, 105);
+            const discLabel = state.discountType === 'percent' ? `Discount (${rawDisc}%)` : 'Discount';
+            doc.text(discLabel, totLabelX, totY);
+            doc.setTextColor(51, 65, 85);
+            doc.text(`- ${formatMoney(discountAmount, cur)}`, rightX, totY, { align: 'right' });
+            totY += 6;
+          }
+
+          if (taxRate > 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(71, 85, 105);
+            doc.text(`${state.taxLabel || 'Tax'} (${taxRate}%)`, totLabelX, totY);
+            doc.setTextColor(51, 65, 85);
+            doc.text(formatMoney(taxAmount, cur), rightX, totY, { align: 'right' });
+            totY += 6;
+          }
+
+          totY += 1;
+          doc.setDrawColor(15, 23, 42);
+          doc.setLineWidth(0.6);
+          doc.line(totLabelX, totY, rightX, totY);
+          totY += 6.5;
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.setTextColor(15, 23, 42);
+          doc.text('GRAND TOTAL', totLabelX, totY);
+          doc.setFontSize(13);
+          doc.text(formatMoney(grandTotal, cur), rightX, totY, { align: 'right' });
+
+          // Footer & 4-Color CMYK Bar on every page
+          const totalPages = doc.getNumberOfPages();
+          for (let p = 1; p <= totalPages; p++) {
+            doc.setPage(p);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(148, 163, 184);
+            const footerNote = isQuote
+              ? 'This quotation is valid until the date specified above.'
+              : 'Thank you for your business. Please remit payment by the due date.';
+            doc.text(footerNote, pageW / 2, pageH - 12, { align: 'center' });
+
+            const barY = pageH - 4.5;
+            const barH = 4.5;
+            const segW = pageW / 4;
+            doc.setFillColor(0, 149, 218);   doc.rect(0, barY, segW, barH, 'F');
+            doc.setFillColor(236, 0, 140);   doc.rect(segW, barY, segW, barH, 'F');
+            doc.setFillColor(247, 209, 23);  doc.rect(segW * 2, barY, segW, barH, 'F');
+            doc.setFillColor(51, 51, 51);    doc.rect(segW * 3, barY, segW, barH, 'F');
+          }
+
+          doc.save(filename);
+          showToast(`Downloaded ${filename}`, 'success');
+        } catch (err) {
+          showToast('PDF export error: ' + (err.message || 'Unknown error'), 'error');
+        }
+      });
+
+      // Print (browser print dialog; blocked in some embedded previews, works when opened/hosted in browser)
+      els.btnPrint.addEventListener('click', () => {
+        try {
+          window.print();
+        } catch (e) {
+          showToast('Print dialog is blocked in preview. Use "Save PDF" or open the file in a browser tab.', 'info');
+        }
+      });
+
+      // ==========================================
+      // Google Drive Auto-Sync & JSON Backup
+      // ==========================================
+      const driveState = {
+        accessToken: null,
+        fileId: readStore(KEYS.GDRIVE_FILE_ID, null),
+        tokenClient: null,
+        syncing: false,
+        lastSynced: null
+      };
+
+      function getAllDatabasePayload() {
+        return {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          business: readStore(KEYS.BUSINESS, state.business),
+          clients: readStore(KEYS.CLIENTS, []),
+          items: readStore(KEYS.ITEMS, []),
+          history: readStore(KEYS.HISTORY, []),
+          counters: getCounters()
+        };
+      }
+
+      function applyDatabasePayload(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.business && typeof data.business === 'object') {
+          writeStore(KEYS.BUSINESS, data.business);
+          state.business = { ...defaultBusiness, ...data.business };
+        }
+        if (Array.isArray(data.clients)) writeStore(KEYS.CLIENTS, data.clients);
+        if (Array.isArray(data.items)) writeStore(KEYS.ITEMS, data.items);
+        if (Array.isArray(data.history)) writeStore(KEYS.HISTORY, data.history);
+        if (data.counters && typeof data.counters === 'object') writeStore(KEYS.COUNTER, data.counters);
+        renderDocument();
+        renderHistory();
+        renderClients();
+        renderFrequentItems();
+      }
+
+      function updateDriveUI() {
+        const connected = Boolean(driveState.accessToken);
+        if (driveState.syncing) {
+          els.driveStatusDot.className = 'inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+          els.driveBtnLabel.textContent = 'Syncing Drive...';
+          els.driveModalStatus.textContent = 'Syncing with Google Drive...';
+        } else if (connected) {
+          els.driveStatusDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+          els.driveBtnLabel.textContent = 'Drive Synced';
+          els.driveModalStatus.textContent = driveState.lastSynced
+            ? `Connected. Last synced at ${driveState.lastSynced}`
+            : 'Connected to Google Drive.';
+        } else {
+          els.driveStatusDot.className = 'inline-block w-2 h-2 rounded-full bg-slate-400';
+          els.driveBtnLabel.textContent = 'Connect Google Drive';
+          els.driveModalStatus.textContent = 'Not connected. Saving to local browser storage.';
+        }
+
+        els.btnDriveSyncNow.classList.toggle('hidden', !connected);
+        els.btnDriveDisconnect.classList.toggle('hidden', !connected);
+        els.btnDriveAuth.textContent = connected ? 'Reconnect Account' : 'Connect Google Drive';
+      }
+
+      async function driveFetch(url, options = {}) {
+        const res = await fetch(url, {
+          ...options,
+          headers: {
+            Authorization: `Bearer ${driveState.accessToken}`,
+            ...(options.headers || {})
+          }
+        });
+        if (res.status === 401) {
+          driveState.accessToken = null;
+          updateDriveUI();
+          throw new Error('Google Drive session expired. Please click Connect Google Drive again.');
+        }
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`Drive API error (${res.status}): ${text.slice(0, 120)}`);
+        }
+        return res;
+      }
+
+      async function findDriveDbFileId() {
+        const q = encodeURIComponent(`name='${GDRIVE_DB_FILENAME}' and trashed=false`);
+        const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`);
+        const json = await res.json();
+        if (json.files && json.files.length > 0) {
+          driveState.fileId = json.files[0].id;
+          writeStore(KEYS.GDRIVE_FILE_ID, driveState.fileId);
+          return driveState.fileId;
+        }
+        return null;
+      }
+
+      async function pullFromDrive() {
+        if (!driveState.accessToken) return;
+        driveState.syncing = true;
+        updateDriveUI();
+        try {
+          const fileId = driveState.fileId || (await findDriveDbFileId());
+          if (fileId) {
+            const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+            const data = await res.json();
+            applyDatabasePayload(data);
+            driveState.lastSynced = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            showToast('Loaded database from Google Drive', 'success');
+          } else {
+            await pushToDrive(true);
+            showToast('Created new database file in Google Drive', 'success');
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to sync from Google Drive', 'error');
+        } finally {
+          driveState.syncing = false;
+          updateDriveUI();
+        }
+      }
+
+      async function pushToDrive(silent = false) {
+        if (!driveState.accessToken) return;
+        driveState.syncing = true;
+        updateDriveUI();
+        try {
+          const payloadStr = JSON.stringify(getAllDatabasePayload(), null, 2);
+          let fileId = driveState.fileId || (await findDriveDbFileId());
+
+          if (fileId) {
+            await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: payloadStr
+            });
+          } else {
+            const boundary = 'qi_maker_boundary_' + Date.now();
+            const metadata = JSON.stringify({ name: GDRIVE_DB_FILENAME, mimeType: 'application/json' });
+            const body =
+              `--${boundary}
+Content-Type: application/json; charset=UTF-8
+
+${metadata}
+` +
+              `--${boundary}
+Content-Type: application/json
+
+${payloadStr}
+--${boundary}--`;
+            const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+              method: 'POST',
+              headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+              body
+            });
+            const created = await res.json();
+            driveState.fileId = created.id;
+            writeStore(KEYS.GDRIVE_FILE_ID, driveState.fileId);
+          }
+
+          driveState.lastSynced = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          if (!silent) showToast('Synced to Google Drive', 'success');
+        } catch (err) {
+          showToast(err.message || 'Drive sync failed (saved locally)', 'error');
+        } finally {
+          driveState.syncing = false;
+          updateDriveUI();
+        }
+      }
+
+      function openDriveModal() {
+        els.gdriveClientId.value = readStore(KEYS.GDRIVE_CLIENT_ID, DEFAULT_GDRIVE_CLIENT_ID);
+        els.currentOriginText.textContent = window.location.origin && window.location.origin !== 'null'
+          ? window.location.origin
+          : 'Host on https:// (e.g. Netlify Drop / GitHub Pages)';
+        updateDriveUI();
+        els.driveModal.classList.remove('hidden');
+        els.driveModal.classList.add('flex');
+      }
+
+      function closeDriveModal() {
+        els.driveModal.classList.add('hidden');
+        els.driveModal.classList.remove('flex');
+      }
+
+      function startGoogleDriveAuth() {
+        const clientId = els.gdriveClientId.value.trim() || readStore(KEYS.GDRIVE_CLIENT_ID, DEFAULT_GDRIVE_CLIENT_ID);
+        if (!clientId) {
+          openDriveModal();
+          showToast('Enter your Google OAuth Client ID first', 'error');
+          return;
+        }
+        writeStore(KEYS.GDRIVE_CLIENT_ID, clientId);
+
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          showToast('Google Sign-In library not loaded. Check internet connection.', 'error');
+          return;
+        }
+
+        try {
+          showToast('Opening Google Sign-In...', 'info');
+          driveState.tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: GDRIVE_SCOPE,
+            callback: async (tokenResponse) => {
+              if (tokenResponse && tokenResponse.access_token) {
+                driveState.accessToken = tokenResponse.access_token;
+                updateDriveUI();
+                await pullFromDrive();
+                closeDriveModal();
+              } else {
+                showToast('Google Drive authorization cancelled', 'error');
+              }
+            },
+            error_callback: (err) => {
+              const msg = err && err.type === 'popup_closed'
+                ? 'Sign-in popup was closed.'
+                : err && err.type === 'popup_failed_to_open'
+                  ? 'Sign-in popup was blocked by your browser. Please allow popups for this site.'
+                  : 'Google Sign-In failed. Check your Client ID and Authorized JavaScript origin.';
+              showToast(msg, 'error');
+              openDriveModal();
+            }
+          });
+          driveState.tokenClient.requestAccessToken({ prompt: 'consent' });
+        } catch (err) {
+          showToast('Invalid Client ID or unauthorized origin', 'error');
+          openDriveModal();
+        }
+      }
+
+      els.btnDriveConnect.addEventListener('click', () => {
+        const savedId = readStore(KEYS.GDRIVE_CLIENT_ID, DEFAULT_GDRIVE_CLIENT_ID);
+        if (!savedId) {
+          openDriveModal();
+        } else if (!driveState.accessToken) {
+          startGoogleDriveAuth();
+        } else {
+          openDriveModal();
+        }
+      });
+
+      els.btnDriveSettings.addEventListener('click', openDriveModal);
+      els.btnCloseDriveModal.addEventListener('click', closeDriveModal);
+      els.btnDriveAuth.addEventListener('click', startGoogleDriveAuth);
+      els.btnDriveSyncNow.addEventListener('click', () => pushToDrive(false));
+      els.btnDriveDisconnect.addEventListener('click', () => {
+        driveState.accessToken = null;
+        driveState.lastSynced = null;
+        updateDriveUI();
+        showToast('Disconnected from Google Drive');
+      });
+
+      els.btnCopyOrigin.addEventListener('click', () => {
+        const text = els.currentOriginText.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Origin URL copied', 'success')).catch(() => {
+            showToast('Copy manually from the box', 'info');
+          });
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast('Origin URL copied', 'success');
+        }
+      });
+
+      els.btnExportJson.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(getAllDatabasePayload(), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `quotation_invoice_backup_${todayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON exported', 'success');
+      });
+
+      els.inputImportJson.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            applyDatabasePayload(parsed);
+            pushToDrive(true);
+            showToast('Backup imported successfully', 'success');
+            closeDriveModal();
+          } catch (err) {
+            showToast('Invalid JSON backup file', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Initialize App
+      updateDriveUI();
+      renderDocument();
+      renderHistory();
+      renderClients();
+      renderFrequentItems();
+    })();
+  </script>
+</body>
+</html>
