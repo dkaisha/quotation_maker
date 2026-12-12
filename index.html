@@ -360,12 +360,11 @@
     <main class="paper-container flex-1 w-full min-w-0">
       <div class="paper-sheet rounded-xl p-5 sm:p-8 md:p-10">
 
-        <!-- Document Header: Business Info Left + Document Title & Metadata Right -->
-        <div class="flex flex-col sm:flex-row justify-between items-start gap-6 pb-6 border-b-2 border-slate-900">
-          <!-- Business Details + Bigger Logo -->
-          <div class="flex-1 w-full sm:max-w-md space-y-2">
-            <!-- Logo Area (Bigger, No Company Name Field) -->
-            <div class="flex items-center gap-3 mb-2">
+        <!-- Document Header: Logo Left + Company Address/Contact Right -->
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-6 pb-4 border-b-2 border-slate-900">
+          <!-- Left: Logo + Size Slider -->
+          <div class="flex-1 w-full sm:max-w-md">
+            <div class="flex items-center gap-3">
               <div id="logo-preview-wrap" class="hidden flex-col items-start gap-2">
                 <div class="flex items-start gap-2">
                   <img id="logo-preview" src="" alt="Company Logo" style="height: 110px;" class="w-auto max-w-full object-contain" />
@@ -391,14 +390,40 @@
                 <input id="logo-input" type="file" accept="image/*" class="hidden" />
               </label>
             </div>
-            <textarea id="biz-address" rows="2" placeholder="Company Street Address, Postcode, City, State"
-              class="doc-input text-sm text-slate-600"></textarea>
+          </div>
+
+          <!-- Right: Company Address & Contact -->
+          <div class="w-full sm:w-auto sm:max-w-xs sm:text-right space-y-1">
+            <textarea id="biz-address" rows="3" placeholder="Company Street Address, Postcode, City, State"
+              class="doc-input text-xs sm:text-sm text-slate-600 sm:text-right leading-snug"></textarea>
             <input id="biz-contact" type="text" placeholder="Phone | Email | Website"
+              class="doc-input text-xs sm:text-sm text-slate-600 sm:text-right" />
+          </div>
+        </div>
+
+        <!-- Client Details Left + Document Title & Metadata Right -->
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-6 py-4 border-b border-slate-200">
+          <!-- Client Details -->
+          <div class="flex-1 w-full sm:max-w-md space-y-1">
+            <div class="flex items-center justify-between">
+              <span id="label-client-section" class="text-xs font-bold uppercase tracking-wider text-slate-400">Client</span>
+              <button id="btn-pick-client" type="button"
+                class="no-print text-xs font-medium text-slate-600 hover:text-slate-950 underline underline-offset-2">
+                Choose Saved Client
+              </button>
+            </div>
+            <input id="client-name" type="text" placeholder="Client Contact Name"
+              class="doc-input text-base font-semibold text-slate-900" />
+            <input id="client-company" type="text" placeholder="Client Company Name"
+              class="doc-input text-sm font-medium text-slate-700" />
+            <textarea id="client-address" rows="2" placeholder="Client Address"
+              class="doc-input text-sm text-slate-600"></textarea>
+            <input id="client-contact" type="text" placeholder="Client Phone | Email"
               class="doc-input text-sm text-slate-600" />
           </div>
 
-          <!-- Document Title (Blue for Quotation, Yellow for Invoice) & Metadata on Right -->
-          <div class="w-full sm:w-auto sm:text-right flex flex-col sm:items-end space-y-2.5">
+          <!-- Document Title & Metadata -->
+          <div class="w-full sm:w-auto sm:text-right flex flex-col sm:items-end space-y-2">
             <div>
               <span id="doc-type-heading"
                 class="inline-block text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0095DA] uppercase">
@@ -406,7 +431,7 @@
               </span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-[auto_165px] gap-x-3 gap-y-1.5 items-center text-sm w-full sm:w-auto">
+            <div class="grid grid-cols-2 sm:grid-cols-[auto_165px] gap-x-3 gap-y-1 items-center text-sm w-full sm:w-auto">
               <span class="text-slate-500 font-medium text-left sm:text-right" id="label-doc-number">Quote No.</span>
               <div class="flex items-center gap-1">
                 <input id="doc-number" type="text"
@@ -436,57 +461,13 @@
           </div>
         </div>
 
-        <!-- Bill To & Payment Terms -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-slate-200">
-          <!-- Client Details -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span id="label-client-section" class="text-xs font-bold uppercase tracking-wider text-slate-400">Client</span>
-              <button id="btn-pick-client" type="button"
-                class="no-print text-xs font-medium text-slate-600 hover:text-slate-950 underline underline-offset-2">
-                Choose Saved Client
-              </button>
-            </div>
-            <input id="client-name" type="text" placeholder="Client Contact Name"
-              class="doc-input text-base font-semibold text-slate-900" />
-            <input id="client-company" type="text" placeholder="Client Company Name"
-              class="doc-input text-sm font-medium text-slate-700" />
-            <textarea id="client-address" rows="2" placeholder="Client Address"
-              class="doc-input text-sm text-slate-600"></textarea>
-            <input id="client-contact" type="text" placeholder="Client Phone | Email"
-              class="doc-input text-sm text-slate-600" />
-          </div>
-
-          <!-- Payment Terms & Summary -->
-          <div class="space-y-2 sm:pl-6 sm:border-l border-slate-100">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Payment Terms</span>
-            <div class="no-print flex flex-wrap gap-1.5 mb-1">
-              <select id="terms-preset" class="doc-select text-xs text-slate-700 w-full sm:w-auto">
-                <option value="">Quick Select Terms...</option>
-                <option value="Due on Receipt">Due on Receipt</option>
-                <option value="Net 7 Days">Net 7 Days</option>
-                <option value="Net 14 Days">Net 14 Days</option>
-                <option value="Net 30 Days">Net 30 Days</option>
-                <option value="50% Deposit, 50% Upon Completion">50% Deposit, 50% Upon Completion</option>
-              </select>
-            </div>
-            <textarea id="doc-terms" rows="2" placeholder="e.g., Net 14 Days via Bank Transfer"
-              class="doc-input text-sm text-slate-700"></textarea>
-
-            <div class="pt-2 flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
-              <span id="summary-total-label" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Quoted</span>
-              <span id="header-grand-total" class="text-lg font-bold text-slate-900">RM 0.00</span>
-            </div>
-          </div>
-        </div>
-
         <!-- Line Items Table -->
-        <div class="py-6">
+        <div class="py-4">
           <div class="overflow-x-auto">
             <table class="w-full border-collapse text-left">
               <thead>
                 <tr class="border-b-2 border-slate-900 text-xs font-bold uppercase tracking-wider text-slate-600">
-                  <th class="py-2.5 pr-3 w-[48%]">Item / Service Description</th>
+                  <th class="py-2 pr-3 w-[48%]">Item</th>
                   <th class="py-2.5 px-2 text-right w-[12%]">Qty</th>
                   <th class="py-2.5 px-2 text-right w-[18%]">Unit Price</th>
                   <th class="py-2.5 pl-2 text-right w-[18%]">Total</th>
@@ -521,11 +502,11 @@
         <!-- Totals & Notes Grid -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-8 pt-4 border-t border-slate-200">
           <!-- Notes / Terms & Conditions -->
-          <div class="md:col-span-7 notes-block space-y-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Notes &amp; Terms / Bank Details</span>
-            <textarea id="doc-notes" rows="5"
-              placeholder="Add bank account details, project scope notes, or terms & conditions..."
-              class="doc-input text-sm text-slate-600 leading-relaxed"></textarea>
+          <div class="md:col-span-7 notes-block space-y-1.5">
+            <span id="label-notes-section" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Notes &amp; Terms</span>
+            <textarea id="doc-notes" rows="3"
+              placeholder="Add notes, terms & conditions..."
+              class="doc-input text-xs text-slate-600 leading-snug"></textarea>
           </div>
 
           <!-- Calculations -->
@@ -754,7 +735,7 @@
       const GDRIVE_DB_FILENAME = 'quotation_invoice_maker_db.json';
       const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
       // Optional: Paste your Google OAuth Client ID below so every device has it pre-filled
-      const DEFAULT_GDRIVE_CLIENT_ID = '152385038677-c90q21e88j64n2o7l81va8qhtq1e76oc.apps.googleusercontent.com';
+      const DEFAULT_GDRIVE_CLIENT_ID = '';
 
       const CURRENCIES = {
         MYR: { symbol: 'RM', code: 'MYR' },
@@ -962,13 +943,10 @@
         clientAddress: document.getElementById('client-address'),
         clientContact: document.getElementById('client-contact'),
         btnPickClient: document.getElementById('btn-pick-client'),
-        termsPreset: document.getElementById('terms-preset'),
-        docTerms: document.getElementById('doc-terms'),
-        summaryTotalLabel: document.getElementById('summary-total-label'),
-        headerGrandTotal: document.getElementById('header-grand-total'),
         lineItemsBody: document.getElementById('line-items-body'),
         btnAddRow: document.getElementById('btn-add-row'),
         btnPickItem: document.getElementById('btn-pick-item'),
+        labelNotesSection: document.getElementById('label-notes-section'),
         docNotes: document.getElementById('doc-notes'),
         calcSubtotal: document.getElementById('calc-subtotal'),
         discountRow: document.getElementById('discount-row'),
@@ -1081,7 +1059,6 @@
         els.calcDiscount.textContent = discountAmount > 0 ? `- ${formatMoney(discountAmount, cur)}` : formatMoney(0, cur);
         els.calcTax.textContent = formatMoney(taxAmount, cur);
         els.calcGrandTotal.textContent = formatMoney(grandTotal, cur);
-        els.headerGrandTotal.textContent = formatMoney(grandTotal, cur);
 
         // Print-only labels & hiding zero rows in print
         if (rawDisc > 0) {
@@ -1121,9 +1098,9 @@
           : 'inline-block text-2xl sm:text-3xl font-extrabold tracking-tight text-[#EAB308] uppercase';
         els.docTypeHeading.textContent = isQuote ? 'QUOTATION' : 'INVOICE';
         els.labelClientSection.textContent = isQuote ? 'Client' : 'Bill To';
+        els.labelNotesSection.textContent = isQuote ? 'Notes & Terms' : 'Notes & Terms / Bank Details';
         els.labelDocNumber.textContent = isQuote ? 'Quote No.' : 'Invoice No.';
         els.labelSecondaryDate.textContent = isQuote ? 'Valid Until' : 'Due Date';
-        els.summaryTotalLabel.textContent = isQuote ? 'Total Quoted' : 'Amount Due';
         els.docFooterNote.textContent = isQuote
           ? 'This quotation is valid until the date specified above.'
           : 'Thank you for your business. Please remit payment by the due date.';
@@ -1246,7 +1223,6 @@
         els.clientAddress.value = state.client.address || '';
         els.clientContact.value = state.client.contact || '';
 
-        els.docTerms.value = state.terms || '';
         els.docNotes.value = state.notes || '';
         els.docNotes.classList.toggle('is-empty-print', !(state.notes && state.notes.trim()));
 
@@ -1574,25 +1550,6 @@
       els.clientAddress.addEventListener('input', (e) => { state.client.address = e.target.value; });
       els.clientContact.addEventListener('input', (e) => { state.client.contact = e.target.value; });
 
-      els.termsPreset.addEventListener('change', (e) => {
-        if (!e.target.value) return;
-        state.terms = e.target.value;
-        els.docTerms.value = state.terms;
-        if (e.target.value.includes('7')) {
-          state.secondaryDate = addDaysISO(state.issueDate, 7);
-        } else if (e.target.value.includes('14')) {
-          state.secondaryDate = addDaysISO(state.issueDate, 14);
-        } else if (e.target.value.includes('30')) {
-          state.secondaryDate = addDaysISO(state.issueDate, 30);
-        } else if (e.target.value === 'Due on Receipt') {
-          state.secondaryDate = state.issueDate;
-        }
-        els.docSecondaryDate.value = state.secondaryDate;
-        els.printSecondaryDate.textContent = formatDisplayDate(state.secondaryDate);
-        e.target.value = '';
-      });
-
-      els.docTerms.addEventListener('input', (e) => { state.terms = e.target.value; });
       els.docNotes.addEventListener('input', (e) => {
         state.notes = e.target.value;
         els.docNotes.classList.toggle('is-empty-print', !(state.notes && state.notes.trim()));
@@ -1849,90 +1806,61 @@
           const { subtotal, discountAmount, taxAmount, grandTotal, taxRate, rawDisc } = computeTotals();
           const cur = state.currency;
 
-          let leftY = 15;
-          // Logo (scaled to user's chosen logoHeight)
+          // Row 1: Logo Left + Company Address/Contact Right
+          let leftY = 14;
           if (state.business.logo) {
             const info = await loadImageDims(state.business.logo);
             if (info) {
               const chosenPx = Math.min(220, Math.max(48, Number(state.business.logoHeight) || 110));
-              const targetH = chosenPx * 0.264583; // px to mm at 96dpi
+              const targetH = chosenPx * 0.264583;
               const maxW = 95;
               const ratio = Math.min(targetH / info.h, maxW / info.w);
               const drawW = info.w * ratio;
               const drawH = info.h * ratio;
               doc.addImage(state.business.logo, inferImageFormat(state.business.logo), margin, leftY, drawW, drawH);
-              leftY += drawH + 4;
+              leftY += drawH + 2;
             }
           }
 
-          // Business address & contact
+          let rightY = 16;
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
+          doc.setFontSize(9);
           doc.setTextColor(71, 85, 105);
           if (state.business.address && state.business.address.trim()) {
-            const addrLines = doc.splitTextToSize(state.business.address.trim(), 90);
-            doc.text(addrLines, margin, leftY);
-            leftY += addrLines.length * 4.4;
+            const addrLines = doc.splitTextToSize(state.business.address.trim(), 78);
+            doc.text(addrLines, rightX, rightY, { align: 'right' });
+            rightY += addrLines.length * 4.2;
           }
           if (state.business.contact && state.business.contact.trim()) {
-            const contactLines = doc.splitTextToSize(state.business.contact.trim(), 90);
-            doc.text(contactLines, margin, leftY + 1);
-            leftY += contactLines.length * 4.4 + 1;
+            const contactLines = doc.splitTextToSize(state.business.contact.trim(), 78);
+            doc.text(contactLines, rightX, rightY + 1, { align: 'right' });
+            rightY += contactLines.length * 4.2 + 1;
           }
 
-          // Right header: QUOTATION / INVOICE + Metadata
-          let rightY = 21;
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(22);
-          if (isQuote) {
-            doc.setTextColor(0, 149, 218); // #0095DA
-          } else {
-            doc.setTextColor(234, 179, 8); // #EAB308
-          }
-          doc.text(isQuote ? 'QUOTATION' : 'INVOICE', rightX, rightY, { align: 'right' });
-
-          rightY += 8;
-          const metaRows = [
-            [isQuote ? 'Quote No.' : 'Invoice No.', state.docNumber || ''],
-            ['Issue Date', formatDisplayDate(state.issueDate)],
-            [isQuote ? 'Valid Until' : 'Due Date', formatDisplayDate(state.secondaryDate)]
-          ];
-          doc.setFontSize(9.5);
-          metaRows.forEach(([label, val], i) => {
-            doc.setFont('helvetica', 'normal');
-            doc.setTextColor(100, 116, 139);
-            doc.text(label, rightX - 38, rightY, { align: 'right' });
-            doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
-            doc.setTextColor(15, 23, 42);
-            doc.text(String(val || ''), rightX, rightY, { align: 'right' });
-            rightY += 5.2;
-          });
-
-          let y = Math.max(leftY, rightY) + 4;
+          let y = Math.max(leftY, rightY) + 3;
           doc.setDrawColor(15, 23, 42);
           doc.setLineWidth(0.6);
           doc.line(margin, y, rightX, y);
-          y += 7;
+          y += 6;
 
-          // Client & Payment Terms Row
+          // Row 2: Client Details Left + QUOTATION/INVOICE & Metadata Right
           const colGap = 10;
           const colW = (contentW - colGap) / 2;
-          const col2X = margin + colW + colGap;
 
           let cY = y;
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8);
           doc.setTextColor(148, 163, 184);
           doc.text(isQuote ? 'CLIENT' : 'BILL TO', margin, cY);
-          cY += 5;
+          cY += 4.5;
 
           if (state.client.name && state.client.name.trim()) {
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(11);
+            doc.setFontSize(10.5);
             doc.setTextColor(15, 23, 42);
             const lines = doc.splitTextToSize(state.client.name.trim(), colW);
             doc.text(lines, margin, cY);
-            cY += lines.length * 4.8;
+            cY += lines.length * 4.5;
           }
           if (state.client.company && state.client.company.trim()) {
             doc.setFont('helvetica', 'bold');
@@ -1940,7 +1868,7 @@
             doc.setTextColor(51, 65, 85);
             const lines = doc.splitTextToSize(state.client.company.trim(), colW);
             doc.text(lines, margin, cY);
-            cY += lines.length * 4.4;
+            cY += lines.length * 4.2;
           }
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(9);
@@ -1948,48 +1876,46 @@
           if (state.client.address && state.client.address.trim()) {
             const lines = doc.splitTextToSize(state.client.address.trim(), colW);
             doc.text(lines, margin, cY + 0.5);
-            cY += lines.length * 4.2 + 0.5;
+            cY += lines.length * 4 + 0.5;
           }
           if (state.client.contact && state.client.contact.trim()) {
             const lines = doc.splitTextToSize(state.client.contact.trim(), colW);
             doc.text(lines, margin, cY + 0.5);
-            cY += lines.length * 4.2 + 0.5;
+            cY += lines.length * 4 + 0.5;
           }
 
-          let tY = y;
+          let mY = y + 2;
           doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.setTextColor(148, 163, 184);
-          doc.text('PAYMENT TERMS', col2X, tY);
-          tY += 5;
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(9.5);
-          doc.setTextColor(51, 65, 85);
-          if (state.terms && state.terms.trim()) {
-            const lines = doc.splitTextToSize(state.terms.trim(), colW);
-            doc.text(lines, col2X, tY);
-            tY += lines.length * 4.4;
+          doc.setFontSize(20);
+          if (isQuote) {
+            doc.setTextColor(0, 149, 218); // #0095DA
+          } else {
+            doc.setTextColor(234, 179, 8); // #EAB308
           }
-          tY += 3;
-          doc.setFillColor(248, 250, 252);
-          doc.setDrawColor(226, 232, 240);
-          doc.setLineWidth(0.3);
-          doc.roundedRect(col2X, tY, colW, 11, 2, 2, 'FD');
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.setTextColor(100, 116, 139);
-          doc.text(isQuote ? 'TOTAL QUOTED' : 'AMOUNT DUE', col2X + 4, tY + 6.8);
-          doc.setFontSize(12);
-          doc.setTextColor(15, 23, 42);
-          doc.text(formatMoney(grandTotal, cur), rightX - 4, tY + 7, { align: 'right' });
-          tY += 13;
+          doc.text(isQuote ? 'QUOTATION' : 'INVOICE', rightX, mY, { align: 'right' });
 
-          y = Math.max(cY, tY) + 5;
+          mY += 7;
+          const metaRows = [
+            [isQuote ? 'Quote No.' : 'Invoice No.', state.docNumber || ''],
+            ['Issue Date', formatDisplayDate(state.issueDate)],
+            [isQuote ? 'Valid Until' : 'Due Date', formatDisplayDate(state.secondaryDate)]
+          ];
+          doc.setFontSize(9);
+          metaRows.forEach(([label, val], i) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(100, 116, 139);
+            doc.text(label, rightX - 36, mY, { align: 'right' });
+            doc.setFont('helvetica', i === 0 ? 'bold' : 'normal');
+            doc.setTextColor(15, 23, 42);
+            doc.text(String(val || ''), rightX, mY, { align: 'right' });
+            mY += 4.8;
+          });
+
+          y = Math.max(cY, mY) + 4;
           doc.setDrawColor(226, 232, 240);
           doc.setLineWidth(0.3);
           doc.line(margin, y, rightX, y);
-          y += 7;
+          y += 6;
 
           // Table Header
           const qtyX = margin + 108;
@@ -1998,7 +1924,7 @@
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8);
             doc.setTextColor(71, 85, 105);
-            doc.text('ITEM / SERVICE DESCRIPTION', margin, currY);
+            doc.text('ITEM', margin, currY);
             doc.text('QTY', qtyX, currY, { align: 'right' });
             doc.text('UNIT PRICE', priceX, currY, { align: 'right' });
             doc.text('TOTAL', rightX, currY, { align: 'right' });
@@ -2062,13 +1988,13 @@
           let nY = y + 2;
           if (notesLines.length > 0) {
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
+            doc.setFontSize(7.5);
             doc.setTextColor(148, 163, 184);
-            doc.text('NOTES & TERMS / BANK DETAILS', margin, nY);
+            doc.text(isQuote ? 'NOTES & TERMS' : 'NOTES & TERMS / BANK DETAILS', margin, nY);
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
+            doc.setFontSize(7.5);
             doc.setTextColor(71, 85, 105);
-            doc.text(notesLines, margin, nY + 5);
+            doc.text(notesLines, margin, nY + 4.2);
           }
 
           let totY = y + 2;
