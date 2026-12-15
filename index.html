@@ -741,7 +741,7 @@
       const GDRIVE_DB_FILENAME = 'quotation_invoice_maker_db.json';
       const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
       // Optional: Paste your Google OAuth Client ID below so every device has it pre-filled
-      const DEFAULT_GDRIVE_CLIENT_ID = '152385038677-c90q21e88j64n2o7l81va8qhtq1e76oc.apps.googleusercontent.com';
+      const DEFAULT_GDRIVE_CLIENT_ID = '';
 
       const CURRENCIES = {
         MYR: { symbol: 'RM', code: 'MYR' },
@@ -1206,7 +1206,7 @@
           descInput.value = item.description || '';
           notesInput.value = item.notes || '';
           qtyInput.value = item.qty ?? 1;
-          priceInput.value = item.price ?? 0;
+          priceInput.value = (Number(item.price) || 0).toFixed(2);
 
           els.lineItemsBody.appendChild(tr);
         });
@@ -1634,6 +1634,13 @@
           e.target.classList.toggle('is-empty-print', !(item.notes && item.notes.trim()));
         } else {
           item[field] = e.target.value;
+        }
+      });
+
+      els.lineItemsBody.addEventListener('focusout', (e) => {
+        if (e.target.dataset && e.target.dataset.field === 'price') {
+          const val = Math.max(0, parseFloat(e.target.value) || 0);
+          e.target.value = val.toFixed(2);
         }
       });
 
@@ -2094,11 +2101,59 @@
       // ==========================================
       const driveState = {
         accessToken: null,
+        expiresAt: 0,
+        refreshTimer: null,
+        silentRefreshInFlight: false,
         fileId: readStore(KEYS.GDRIVE_FILE_ID, null),
         tokenClient: null,
         syncing: false,
         lastSynced: null
       };
+
+      function scheduleTokenRefresh(expiresInSec) {
+        if (driveState.refreshTimer) clearTimeout(driveState.refreshTimer);
+        // Refresh 5 minutes before the 1-hour Google token expires
+        const delayMs = Math.max(60000, ((Number(expiresInSec) || 3600) - 300) * 1000);
+        driveState.refreshTimer = setTimeout(() => {
+          silentRefreshDriveToken();
+        }, delayMs);
+      }
+
+      function silentRefreshDriveToken() {
+        const clientId = readStore(KEYS.GDRIVE_CLIENT_ID, DEFAULT_GDRIVE_CLIENT_ID);
+        if (!clientId || !window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          return Promise.resolve(false);
+        }
+        return new Promise((resolve) => {
+          driveState.silentRefreshInFlight = true;
+          try {
+            const client = window.google.accounts.oauth2.initTokenClient({
+              client_id: clientId,
+              scope: GDRIVE_SCOPE,
+              callback: (tokenResponse) => {
+                driveState.silentRefreshInFlight = false;
+                if (tokenResponse && tokenResponse.access_token) {
+                  driveState.accessToken = tokenResponse.access_token;
+                  driveState.expiresAt = Date.now() + ((Number(tokenResponse.expires_in) || 3600) * 1000);
+                  scheduleTokenRefresh(tokenResponse.expires_in);
+                  updateDriveUI();
+                  resolve(true);
+                } else {
+                  resolve(false);
+                }
+              },
+              error_callback: () => {
+                driveState.silentRefreshInFlight = false;
+                resolve(false);
+              }
+            });
+            client.requestAccessToken({ prompt: '' });
+          } catch (e) {
+            driveState.silentRefreshInFlight = false;
+            resolve(false);
+          }
+        });
+      }
 
       function getAllDatabasePayload() {
         return {
@@ -2152,7 +2207,10 @@
       }
 
       async function driveFetch(url, options = {}) {
-        const res = await fetch(url, {
+        if (driveState.expiresAt && Date.now() > driveState.expiresAt - 60000) {
+          await silentRefreshDriveToken();
+        }
+        let res = await fetch(url, {
           ...options,
           headers: {
             Authorization: `Bearer ${driveState.accessToken}`,
@@ -2160,7 +2218,20 @@
           }
         });
         if (res.status === 401) {
+          const refreshed = await silentRefreshDriveToken();
+          if (refreshed && driveState.accessToken) {
+            res = await fetch(url, {
+              ...options,
+              headers: {
+                Authorization: `Bearer ${driveState.accessToken}`,
+                ...(options.headers || {})
+              }
+            });
+          }
+        }
+        if (res.status === 401) {
           driveState.accessToken = null;
+          driveState.expiresAt = 0;
           updateDriveUI();
           throw new Error('Google Drive session expired. Please click Connect Google Drive again.');
         }
@@ -2292,6 +2363,8 @@ ${payloadStr}
             callback: async (tokenResponse) => {
               if (tokenResponse && tokenResponse.access_token) {
                 driveState.accessToken = tokenResponse.access_token;
+                driveState.expiresAt = Date.now() + ((Number(tokenResponse.expires_in) || 3600) * 1000);
+                scheduleTokenRefresh(tokenResponse.expires_in);
                 updateDriveUI();
                 await pullFromDrive();
                 closeDriveModal();
@@ -2332,7 +2405,9 @@ ${payloadStr}
       els.btnDriveAuth.addEventListener('click', startGoogleDriveAuth);
       els.btnDriveSyncNow.addEventListener('click', () => pushToDrive(false));
       els.btnDriveDisconnect.addEventListener('click', () => {
+        if (driveState.refreshTimer) clearTimeout(driveState.refreshTimer);
         driveState.accessToken = null;
+        driveState.expiresAt = 0;
         driveState.lastSynced = null;
         updateDriveUI();
         showToast('Disconnected from Google Drive');
